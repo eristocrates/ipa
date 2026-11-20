@@ -1,0 +1,174 @@
+T (e, V , C , q) where e : the computation expression being translated
+                       V : a set of scoped variables
+                       C : continuation (or context where “e” occurs,
+                           up to a hole to be filled by the result of translating “e”)
+                       q : Boolean that indicates whether a custom operator is allowed
+                       
+translateComputationExpression (computationExpression, scopedVariableSet, continuation, (customOperatorIsAllowed : bool))
+
+
+
+<!-- start of weird section -->
+
+Then, translateComputationExpression is defined for each computation expression expression:
+
+translateComputationExpression (let p = expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet  `var` (p), v. continuation (let p = expression in v), customOperationIsAllowed)
+
+translateComputationExpression (let! p = expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet  `var` (p), v. continuation (b.Bind( `src` (expression),fun p -> v), customOperationIsAllowed)
+
+translateComputationExpression (yield expression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.Yield(expression))
+
+translateComputationExpression (yield! expression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.YieldFrom( `src` (expression)))
+
+translateComputationExpression (return expression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.Return(expression))
+
+translateComputationExpression (return! expression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.ReturnFrom( `src` (expression)))
+
+translateComputationExpression (use p = expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.Using(expression, fun p -> {| `computationExpression` |} 0 ))
+
+translateComputationExpression (use! p = expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.Bind( `src` (expression), fun p -> b.Using(p, fun p -> {| `computationExpression` |} 0 ))
+
+translateComputationExpression (match expression with pi - > cei, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (match expression with pi - > {| `computationExpression` i |} 0 )
+
+translateComputationExpression (match! expression with pi - > cei, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (let! p = expression in match p with pi - > {| `computationExpression` i |} 0 )
+
+translateComputationExpression (while expression do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet , v. continuation (b.While(fun () -> expression, b.Delay(fun () -> v))), customOperationIsAllowed)
+
+translateComputationExpression (try computationExpression with pi - > cei, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert(not customOperationIsAllowed); continuation (b.TryWith(b.Delay(fun () -> {| `computationExpression` |} 0 ), fun pi - > {| `computationExpression` i |} 0 ))
+
+translateComputationExpression (try computationExpression finally expression, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert(not customOperationIsAllowed); continuation (b.TryFinally(b.Delay(fun () -> {| `computationExpression` |} 0 ), fun () -> expression))
+
+translateComputationExpression (if expression then computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet , v. continuation (if expression then v else b.Zero()), customOperationIsAllowed)
+
+translateComputationExpression (if expression then computationExpression1 else computationExpression2 , scopedVariableSet , continuation , customOperationIsAllowed) = Assert(not customOperationIsAllowed); continuation (if expression then {| `computationExpression` 1 |} 0 ) else {| `computationExpression` 2 |} 0 )
+
+translateComputationExpression (for x = e1 to e2 do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (for x in e1 .. e2 do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed)
+
+translateComputationExpression (for p1 in e1 do joinOp p2 in e2 onWord (e3 `eop` e4 ) computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert(customOperationIsAllowed); translateComputationExpression (for `pat` ( scopedVariableSet ) in b.Join( `src` (e1 ), `src` (e2 ), p1 .e3 , p2 .e4 ,
+p1. p2 .(p1 ,p2 )) do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed)
+
+translateComputationExpression (for p1 in e1 do groupJoinOp p2 in e2 onWord (e3 `eop` e4) into p3 computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert(customOperationIsAllowed); translateComputationExpression (for `pat` ( scopedVariableSet ) in b.GroupJoin( `src` (e1),
+`src` (e2), p1.e3, p2.e4, p1. p3.(p1,p3)) do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed)
+
+translateComputationExpression (for x in expression do computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet  {x}, v. continuation (b.For( `src` (expression), fun x -> v)), customOperationIsAllowed)
+
+translateComputationExpression (do expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (computationExpression, scopedVariableSet , v. continuation (expression; v), customOperationIsAllowed)
+
+translateComputationExpression (do! expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (let! () = expression in computationExpression, scopedVariableSet , continuation , customOperationIsAllowed)
+
+translateComputationExpression (joinOp p2 in e2 on (e3 `eop` e4) computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) =
+translateComputationExpression (for `pat` ( scopedVariableSet ) in continuation ({| yield `exp` ( scopedVariableSet ) |}0) do join p2 in e2 onWord (e3 `eop` e4) computationExpression, scopedVariableSet , v.v, customOperationIsAllowed)
+
+translateComputationExpression (groupJoinOp p2 in e2 onWord (e3 eop e4) into p3 computationExpression, scopedVariableSet , continuation , customOperationIsAllowed) =
+translateComputationExpression (for `pat` ( scopedVariableSet ) in continuation ({| yield `exp` ( scopedVariableSet ) |}0) do groupJoin p2 in e2 on (e3 `eop` e4) into p3 computationExpression,
+scopedVariableSet , v.v, customOperationIsAllowed)
+
+translateComputationExpression ([<CustomOperator("Cop")>]cop arg, scopedVariableSet , continuation , customOperationIsAllowed) = Assert (customOperationIsAllowed); [| cop arg, continuation (b.Yield `exp` ( scopedVariableSet )) |] scopedVariableSet
+
+translateComputationExpression ([<CustomOperator("Cop", MaintainsVarSpaceUsingBind=true)>]cop arg; expression, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert (customOperationIsAllowed); CL (cop arg; expression, scopedVariableSet , continuation (b.Return `exp` ( scopedVariableSet )), false)
+
+translateComputationExpression ([<CustomOperator("Cop")>]cop arg; expression, scopedVariableSet , continuation , customOperationIsAllowed) =
+Assert (customOperationIsAllowed); CL (cop arg; expression, scopedVariableSet , continuation (b.Yield `exp` ( scopedVariableSet )), false)
+
+translateComputationExpression (computationExpression1; computationExpression2, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (b.Combine({| computationExpression1 |}0, b.Delay(fun () -> {| computationExpression2 |}0)))
+
+translateComputationExpression (do! expression;, scopedVariableSet , continuation , customOperationIsAllowed) = translateComputationExpression (let! () = `src` (expression) in b.Return(), scopedVariableSet , continuation , customOperationIsAllowed)
+
+translateComputationExpression (expression;, scopedVariableSet , continuation , customOperationIsAllowed) = continuation (expression;b.Zero())
+
+The following notes apply to the translations:
+
+- The lambda expression (fun f x -> b) is represented by x.b.
+- The auxiliary function var (p) denotes a set of variables that are introduced by a pattern p. For
+  example:
+  var(x) = {x}, var((x,y)) = {x,y} or var(S (x,y)) = {x,y}
+  where S is a type constructor.
+-  is an update operator for a set scopedVariableSet to denote extended variable spaces. It updates the existing
+  variables. For example, {x,y}  var((x,z)) becomes {x,y,z} where the second x replaces the
+  first x.
+- The auxiliary function pat ( scopedVariableSet ) denotes a pattern tuple that represents a set of variables in scopedVariableSet. For
+  example, pat({x,y}) becomes (x,y), where x and y represent pattern expressions.
+- The auxiliary function exp ( scopedVariableSet ) denotes a tuple expression that represents a set of variables in scopedVariableSet.
+  For example, exp ({x,y}) becomes (x,y), where x and y represent variable expressions.
+- The auxiliary function src (expression) denotes b.Source(expression) if the innermost ForEach is from the user
+  code instead of generated by the translation, and a builder b contains a Source method.
+  Otherwise, src (expression) denotes expression.
+- Assert() checks whether a custom operator is allowed. If not, an error message is reported.
+  Custom operators may not be used within try/with, try/finally, if/then/else, use, match, or
+  sequential execution expressions such as (e1;e2). For example, you cannot use if/then/else in
+  any computation expressions for which a builder defines any custom operators, even if the
+  custom operators are not used.
+- The operator eop denotes one of =, ?=, =? or ?=?.
+- joinOp and onWord represent keywords for join-like operations that are declared in
+  CustomOperationAttribute. For example, [<CustomOperator("join", IsLikeJoin=true,
+  JoinConditionWord="on")>] declares “join” and “on”.
+- Similarly, groupJoinOp represents a keyword for groupJoin-like operations, declared in
+  CustomOperationAttribute. For example, [<CustomOperator("groupJoin",
+  IsLikeGroupJoin=true, JoinConditionWord="on")>] declares “groupJoin” and “on”.
+- The auxiliary translation CL is defined as follows:
+
+```fsgrammar
+CL (e1, scopedVariableSet, e2, bind) where e1: the computation expression being translated
+scopedVariableSet : a set of scoped variables
+e2 : the expression that will be translated after e1 is done
+bind: indicator if it is for Bind (true) or iterator (false).
+```
+
+The following shows translations for the uses of CL in the preceding computation expressions:
+
+```fsgrammar
+CL (cop arg, scopedVariableSet , expression’, bind) = [| cop arg, expression’ |] scopedVariableSet
+CL ([<MaintainsVariableSpaceUsingBind=true>]cop arg into p; expression, scopedVariableSet , expression’, bind) =
+translateComputationExpression (let! p = expression’ in expression, [], v.v, true)
+CL (cop arg into p; expression, scopedVariableSet , expression’, bind) = translateComputationExpression (for p in expression’ do expression, [], v.v, true)
+CL ([<MaintainsVariableSpace=true>]cop arg; expression, scopedVariableSet , expression’, bind) =
+CL (expression, scopedVariableSet , [| cop arg, expression’ |] scopedVariableSet , true)
+CL ([<MaintainsVariableSpaceUsingBind=true>]cop arg; expression, scopedVariableSet , expression’, bind) =
+CL (expression, scopedVariableSet , [| cop arg, expression’ |] scopedVariableSet , true)
+CL (cop arg; expression, scopedVariableSet , expression’, bind) = CL (expression, [], [| cop arg, expression’ |] scopedVariableSet , false)
+CL (expression, scopedVariableSet , expression’, true) = translateComputationExpression (let! pat ( scopedVariableSet ) = expression’ in expression, scopedVariableSet , v.v, true)
+CL (expression, scopedVariableSet , expression’, false) = translateComputationExpression (for pat ( scopedVariableSet ) in expression’ do expression, scopedVariableSet , v.v, true)
+```
+
+- The auxiliary translation [| e1, e2 |]scopedVariableSet is defined as follows:
+
+[|[ e1, e2 |] scopedVariableSet where e1: the custom operator available in a build
+e2 : the context argument that will be passed to a custom operator
+scopedVariableSet : a list of bound variables
+
+```fsgrammar
+[|[<CustomOperator(" Cop")>] cop [<ProjectionParameter>] arg, expression |] scopedVariableSet =
+b.Cop (expression, fun pat ( scopedVariableSet) - > arg)
+[|[<CustomOperator("Cop")>] cop arg, expression |] scopedVariableSet = b.Cop (expression, arg)
+```
+
+- The final two translation rules (for do! expression; and do! expression;) apply only for the final expression in the
+  computation expression. The semicolon (;) can be omitted.
+
+The following attributes specify custom operations:
+
+- `CustomOperationAttribute` indicates that a member of a builder type implements a custom
+  operation in a computation expression. The attribute has one parameter: the name of the
+  custom operation. The operation can have the following properties:
+  - `MaintainsVariableSpace` indicates that the custom operation maintains the variable space of
+    a computation expression.
+  - `MaintainsVariableSpaceUsingBind` indicates that the custom operation maintains the
+    variable space of a computation expression through the use of a bind operation.
+  - `AllowIntoPattern` indicates that the custom operation supports the use of ‘into’ immediately
+    following the operation in a computation expression to consume the result of the operation.
+  - `IsLikeJoin` indicates that the custom operation is similar to a join in a sequence
+    computation, which supports two inputs and a correlation constraint.
+  - `IsLikeGroupJoin` indicates that the custom operation is similar to a group join in a sequence
+    computation, which support two inputs and a correlation constraint, and generates a group.
+  - `JoinConditionWord` indicates the names used for the ‘on’ part of the custom operator for
+    join-like operators.
+- `ProjectionParameterAttribute` indicates that, when a custom operation is used in a
+  computation expression, a parameter is automatically parameterized by the variable space of
+  the computation expression.
+
+<!-- end of weird section -->

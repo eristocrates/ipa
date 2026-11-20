@@ -1,0 +1,17 @@
+namespace PaketLoadScripts
+
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.protocol\\4.3.1\\lib\\netstandard1.3\\NuGet.Protocol.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.dynamic.runtime\\4.3.0\\lib\\netstandard1.3\\System.Dynamic.Runtime.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.linq.expressions\\4.3.0\\lib\\netstandard1.6\\System.Linq.Expressions.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.linq\\4.3.0\\lib\\netstandard1.6\\System.Linq.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.objectmodel\\4.3.0\\lib\\netstandard1.3\\System.ObjectModel.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.threading\\4.3.0\\lib\\netstandard1.3\\System.Threading.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\newtonsoft.json\\13.0.4\\lib\\net6.0\\Newtonsoft.Json.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.frameworks\\8.0.0\\lib\\net10.0\\NuGet.Frameworks.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.versioning\\8.0.0\\lib\\net10.0\\NuGet.Versioning.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.formats.asn1\\11.0.0\\lib\\net10.0\\System.Formats.Asn1.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.security.cryptography.protecteddata\\11.0.0\\lib\\net10.0\\System.Security.Cryptography.ProtectedData.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.common\\8.0.0\\lib\\net10.0\\NuGet.Common.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\system.security.cryptography.pkcs\\11.0.0\\lib\\net10.0\\System.Security.Cryptography.Pkcs.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.configuration\\8.0.0\\lib\\net10.0\\NuGet.Configuration.dll" 
+#r "C:\\Users\\CollierB\\.nuget\\packages\\nuget.packaging\\8.0.0\\lib\\net10.0\\NuGet.Packaging.dll" 

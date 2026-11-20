@@ -1,6 +1,7 @@
 #time on
 fsi.PrintLength <- 1
 fsi.ShowDeclarationValues <- false
+
 #r @"D:\https\com\github\eristocrates\ipa\fsx\packages\Microsoft.Data.SqlClient\runtimes\win\lib\net9.0\Microsoft.Data.SqlClient.dll"
 //#r "nuget: Newtonsoft.Json, 13.0.0.1"
 #I @"D:\https\com\github\eristocrates\FSharp.Data.WsdlProvider\src\FSharp.Data.WsdlProvider.Runtime\bin\Release\net8.0"
@@ -14,7 +15,6 @@ open FSharp.Data
 // #I @"D:\https\com\github\eristocrates\ipa\dll"
 // #I @"D:\https\com\github\eristocrates\ipa\fsx"
 // #I @"D:\https\com\github\eristocrates\ipa\fsx\.paket"
-
 #load @"C:\Secret\InforSecrets.fsx"
 #load @"D:\https\com\github\eristocrates\ipa\fsx\Clipboard.fsx"
 open Clipboard
@@ -69,6 +69,9 @@ open System.Xml.XPath
 
 #r "nuget: Esri.ArcGISRuntime, 300.0.0"
 
+#r "nuget: Spectre.Console, 0.57.2"
+
+open Spectre.Console
 // open Ada.Url
 // open AngleSharp.Attributes
 // open AngleSharp.Dom
@@ -174,6 +177,7 @@ type Data.ServiceFeatureTable with
             else
                 this.FeatureQuery(offset + queryResults.Length) |> Array.append queryResults
         |]
+
 type Data.FeatureTable with
     member this.fieldMap = this.Fields |> Seq.map (fun field -> field.Name, field) |> Map.ofSeq
 type FeatureAttribute =
@@ -218,8 +222,19 @@ type FeatureGeometry =
     | MapPointGeometry of Geometry.MapPoint
     | MultipartGeometry of Geometry.Multipart
     | MultipointGeometry of Geometry.Multipoint
+type Option<'Type> with
+    static member ofNullOrWhiteSpace(value: 'Type) =
+        if String.IsNullOrWhiteSpace(string value) then
+            None
+        else
+            Some value
+    static member tryNullOrWhiteSpace(maybeValue: 'Type option) =
+        match maybeValue with
+        | Some value when String.IsNullOrWhiteSpace(string value) -> None
+        | None -> None
+        | Some value -> Some value
 let optional<'T> (valueObject: obj) : 'T option =
-    valueObject |> Option.ofObj |> Option.map unbox<'T>
+    valueObject |> Option.ofNullOrWhiteSpace |> Option.map unbox<'T>
 
 type Data.Feature with
     member this.attributes =
@@ -264,10 +279,12 @@ type Data.Feature with
         | :? Geometry.Multipoint as multipoint -> MultipointGeometry multipoint
     member this.X =
         match this.geometry with
+        | MapPointGeometry mapPoint when Double.IsNaN mapPoint.X  -> None
         | MapPointGeometry mapPoint -> optional<double> mapPoint.X
         | _ -> None
     member this.Y =
         match this.geometry with
+        | MapPointGeometry mapPoint when Double.IsNaN  mapPoint.Y  -> None
         | MapPointGeometry mapPoint -> optional<double> mapPoint.Y
         | _ -> None
 
@@ -1401,6 +1418,34 @@ type StormwaterFeature =
     | StormwaterPondFeature of StormwaterPondFeature
     | StormwaterPondTopofBankFeature of StormwaterPondTopofBankFeature
 
+    member this.UNITID =
+        match this with
+        | StormwaterFeature feature -> feature.UNITID
+        | BridgeFeature feature -> None
+        | BridgePointFeature feature -> None
+        | ConduitFeature feature -> feature.UNITID
+        | ConnectivityFeature feature -> None
+        | CulvertCrossDrainFeature feature -> feature.UNITID
+        | DamageFeature feature -> None
+        | DebrisTrapFeature feature -> feature.UNITID
+        | DitchFeature feature -> feature.UNITID
+        | DitchPointFeature feature -> None
+        | EndPointFeature feature -> feature.UNITID
+        | GenericStormAssetFeature feature -> None
+        | InletFeature feature -> feature.UNITID
+        | InterferenceFeature feature -> None
+        | JunctionFixedFeature feature -> feature.UNITID
+        | MediaPointsFeature feature -> None
+        | MediaPointsWithoutPhotosFeature feature -> None
+        | OutfallDrainageAreaFeature feature -> None
+        | OutfallDrainageAreaMOFFeature feature -> None
+        | OutfallDrainageAreaMS4Feature feature -> None
+        | OutfallFeature feature -> feature.UNITID
+        | PollutionControlBoxFeature feature -> None
+        | PrivatePointFeature feature -> None
+        | StormwaterPondDischargeFeature feature -> feature.UNITID
+        | StormwaterPondFeature feature -> feature.UNITID
+        | StormwaterPondTopofBankFeature feature -> None
 
     static member ofFeature(feature: Data.Feature) : StormwaterFeature =
         match feature.FeatureTable.TableName with
@@ -2308,10 +2353,11 @@ let featureTables =
         |> Seq.cast<Mapping.ArcGISMapImageSublayer>
         |> Seq.insertAt 0 sublayer)
     |> Seq.choose (fun sublayer -> Option.ofObj sublayer.Table)
+    |> Seq.toArray
 
 let codegenFeatureTypes () =
     featureTables
-    |> Seq.map (fun table ->
+    |> Array.map (fun table ->
         let tableName = table.TableName.Replace(" ", "").Replace("-", "")
         let recordFields =
             table.Fields
@@ -2424,9 +2470,562 @@ let codegenFeatureConversions () =
 // codegenFeatureConversions () |> String.Clipboard.clip
 let features =
     featureTables
-    |> Seq.collect (fun table -> table.FeatureQuery 0)
-    |> Seq.filter (fun feature -> feature.Attributes.ContainsKey "UNITID")
-    |> Seq.map StormwaterFeature.ofFeature
+    |> Array.collect (fun table -> table.FeatureQuery 0)
+    |> Array.filter (fun feature -> feature.Attributes.ContainsKey "UNITID")
+    |> Array.map StormwaterFeature.ofFeature
+
+type EndpointAddress with 
+    static member ofWsdlFilePath (wsdlFilePath:string) = 
+        Path.ChangeExtension(wsdlFilePath.Replace(@"D:\webservices", "https://infortest.leoncountyfl.gov/test_webservices") , "asmx") |> EndpointAddress
+let httpsBinding = new BasicHttpBinding(BasicHttpSecurityMode.Transport)
+
+module Hansen = 
+    module Core = 
+        [<RequireQualifiedAccess>]
+        type ResultSeverity = 
+		    | Success
+		    | Info
+		    | Warning
+		    | UserError
+		    | UserWarning
+		    | Error
+		    | Fault
+            | UnknownSeverity of string
+            static member ofString (severity:string) = 
+                match severity with 
+                | "Success" -> Success
+                | "Info" -> Info
+                | "Warning" -> Warning
+                | "UserError" -> UserError
+                | "UserWarning" -> UserWarning
+                | "Error" -> Error
+                | "Fault" -> Fault
+                | _ -> UnknownSeverity severity
+
+        module Security = 
+            module Login = 
+                [<Literal>]
+                let Login'wsdl = """D:\webservices\Core\Security\Hansen.Core.Security.Login.wsdl"""
+                
+                type Provider = WsdlProvider<Login'wsdl>
+                let SoapClient = new Provider.LoginSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath Login'wsdl)
+    module AssetManagement =
+        module Storm = 
+            module StormBackflowPreventer = 
+                [<Literal>]
+                let StormBackflowPreventer'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormBackflowPreventer.wsdl"""
+                
+                type Provider = WsdlProvider<StormBackflowPreventer'wsdl>
+                let SoapClient = new Provider.StormBackflowPreventerSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormBackflowPreventer'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormBackflowPreventerCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormBackflowPreventerCollection.wsdl"""
+                    type Provider = WsdlProvider<StormBackflowPreventerCollection'wsdl>
+                    let SoapClient = new Provider.StormBackflowPreventerCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormBackflowPreventerCollection'wsdl)
+            module StormInlet = 
+                [<Literal>]
+                let StormInlet'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInlet.wsdl"""
+                
+                type Provider = WsdlProvider<StormInlet'wsdl>
+                let SoapClient = new Provider.StormInletSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormInlet'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormInletCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInletCollection.wsdl"""
+                    type Provider = WsdlProvider<StormInletCollection'wsdl>
+                    let SoapClient = new Provider.StormInletCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormInletCollection'wsdl)
+            module StormLevee = 
+                [<Literal>]
+                let StormLevee'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormLevee.wsdl"""
+                
+                type Provider = WsdlProvider<StormLevee'wsdl>
+                let SoapClient = new Provider.StormLeveeSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormLevee'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormLeveeCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormLeveeCollection.wsdl"""
+                    type Provider = WsdlProvider<StormLeveeCollection'wsdl>
+                    let SoapClient = new Provider.StormLeveeCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormLeveeCollection'wsdl)
+            
+            module StormLiftStation = 
+                [<Literal>]
+                let StormLiftStation'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormLiftStation.wsdl"""
+                
+                type Provider = WsdlProvider<StormLiftStation'wsdl>
+                let SoapClient = new Provider.StormLiftStationSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormLiftStation'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormLiftStationCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormLiftStationCollection.wsdl"""
+                    type Provider = WsdlProvider<StormLiftStationCollection'wsdl>
+                    let SoapClient = new Provider.StormLiftStationCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormLiftStationCollection'wsdl)
+            
+            module StormManhole = 
+                [<Literal>]
+                let StormManhole'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormManhole.wsdl"""
+                
+                type Provider = WsdlProvider<StormManhole'wsdl>
+                let SoapClient = new Provider.StormManholeSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormManhole'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormManholeCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormManholeCollection.wsdl"""
+                    type Provider = WsdlProvider<StormManholeCollection'wsdl>
+                    let SoapClient = new Provider.StormManholeCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormManholeCollection'wsdl)
+            module StormMiscellaneous = 
+                [<Literal>]
+                let StormMiscellaneous'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormMiscellaneous.wsdl"""
+                
+                type Provider = WsdlProvider<StormMiscellaneous'wsdl>
+                let SoapClient = new Provider.StormMiscellaneousSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormMiscellaneous'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormMiscellaneousCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormMiscellaneousCollection.wsdl"""
+                    type Provider = WsdlProvider<StormMiscellaneousCollection'wsdl>
+                    let SoapClient = new Provider.StormMiscellaneousCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormMiscellaneousCollection'wsdl)
+            module StormNode = 
+                [<Literal>]
+                let StormNode'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormNode.wsdl"""
+                
+                type Provider = WsdlProvider<StormNode'wsdl>
+                let SoapClient = new Provider.StormNodeSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormNode'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormNodeCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormNodeCollection.wsdl"""
+                    type Provider = WsdlProvider<StormNodeCollection'wsdl>
+                    let SoapClient = new Provider.StormNodeCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormNodeCollection'wsdl)
+            module StormServiceLine = 
+                [<Literal>]
+                let StormServiceLine'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormServiceLine.wsdl"""
+                
+                type Provider = WsdlProvider<StormServiceLine'wsdl>
+                let SoapClient = new Provider.StormServiceLineSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormServiceLine'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormServiceLineCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormServiceLineCollection.wsdl"""
+                    type Provider = WsdlProvider<StormServiceLineCollection'wsdl>
+                    let SoapClient = new Provider.StormServiceLineCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormServiceLineCollection'wsdl)
+            module StormValve = 
+                [<Literal>]
+                let StormValve'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormValve.wsdl"""
+                
+                type Provider = WsdlProvider<StormValve'wsdl>
+                let SoapClient = new Provider.StormValveSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormValve'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let StormValveCollection'wsdl = """D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormValveCollection.wsdl"""
+                    type Provider = WsdlProvider<StormValveCollection'wsdl>
+                    let SoapClient = new Provider.StormValveCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath StormValveCollection'wsdl)
+        module UsageArea =
+            module Complex = 
+                [<Literal>]
+                let Complex'wsdl = """D:\webservices\AssetManagement\UsageArea\Hansen.AssetManagement.UsageArea.Complex.wsdl"""
+                
+                type Provider = WsdlProvider<Complex'wsdl>
+                let SoapClient = new Provider.ComplexSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath Complex'wsdl)
+
+                module Collection = 
+                    [<Literal>]
+                    let ComplexCollection'wsdl = """D:\webservices\AssetManagement\UsageArea\Hansen.AssetManagement.UsageArea.ComplexCollection.wsdl"""
+                    type Provider = WsdlProvider<ComplexCollection'wsdl>
+                    let SoapClient = new Provider.ComplexCollectionSoapClient(httpsBinding,EndpointAddress.ofWsdlFilePath ComplexCollection'wsdl)
+open type Hansen.Core.Security.Login.Provider
+open type Hansen.AssetManagement.UsageArea.Complex.Provider
+open type Hansen.AssetManagement.Storm.StormBackflowPreventer.Provider
+open type Hansen.AssetManagement.Storm.StormInlet.Provider
+open type Hansen.AssetManagement.Storm.StormLevee.Provider
+open type Hansen.AssetManagement.Storm.StormLiftStation.Provider
+open type Hansen.AssetManagement.Storm.StormManhole.Provider
+open type Hansen.AssetManagement.Storm.StormMiscellaneous.Provider
+open type Hansen.AssetManagement.Storm.StormNode.Provider
+open type Hansen.AssetManagement.Storm.StormServiceLine.Provider
+open type Hansen.AssetManagement.Storm.StormValve.Provider
+
+
+type Hansen_AssetManagement_UsageArea_Complex with 
+    static member ofOutfall(feature:OutfallFeature) = 
+        let asset = new Hansen_AssetManagement_UsageArea_Complex()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.UsageArea.Complex.Provider.Hansen_AssetManagement_UsageArea_Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.UsageArea.Complex.SoapClient.Add 
+
+
+type Hansen_AssetManagement_Storm_StormBackflowPreventer with 
+    static member ofDitch (feature:DitchFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormBackflowPreventer()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormBackflowPreventer.Provider.Hansen_AssetManagement_Storm_StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormBackflowPreventer.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormInlet with 
+    static member ofInlet (feature:InletFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormInlet()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.LOCATION |> Option.map (fun attribute -> asset.AddressQualifier <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        feature.ZVALUE |> Option.map (fun attribute -> asset.ZCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormInlet.Provider.Hansen_AssetManagement_Storm_StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormInlet.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormLevee with 
+    static member ofStormwaterPondDischarge (feature:StormwaterPondDischargeFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormLevee()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.LOCATION |> Option.map (fun attribute -> asset.AddressQualifier <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        feature.ZVALUE |> Option.map (fun attribute -> asset.ZCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormLevee.Provider.Hansen_AssetManagement_Storm_StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormLevee.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormLiftStation with
+    static member ofConduit (feature:ConduitFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormLiftStation()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormLiftStation.Provider.Hansen_AssetManagement_Storm_StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormLiftStation.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormManhole with 
+    static member ofJunctionFixed (feature:JunctionFixedFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormManhole()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.LOCATION |> Option.map (fun attribute -> asset.AddressQualifier <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        feature.ZVALUE |> Option.map (fun attribute -> asset.ZCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormManhole.Provider.Hansen_AssetManagement_Storm_StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormManhole.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormMiscellaneous with 
+    static member ofStormwaterPond (feature:StormwaterPondFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormMiscellaneous()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.LOCATION |> Option.map (fun attribute -> asset.AddressQualifier <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        feature.ZVALUE |> Option.map (fun attribute -> asset.ZCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormMiscellaneous.Provider.Hansen_AssetManagement_Storm_StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormMiscellaneous.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormNode with 
+    static member ofEndPoint (feature:EndPointFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormNode()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormNode.Provider.Hansen_AssetManagement_Storm_StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormNode.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormServiceLine with 
+    static member ofCulvertCrossDrain (feature:CulvertCrossDrainFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormServiceLine()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormServiceLine.Provider.Hansen_AssetManagement_Storm_StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormServiceLine.SoapClient.Add 
+type Hansen_AssetManagement_Storm_StormValve with 
+    static member ofDebrisTrap (feature:DebrisTrapFeature) = 
+        let asset = new Hansen_AssetManagement_Storm_StormValve()
+        feature.UNITID |> Option.map (fun attribute -> asset.ID <- attribute) |> ignore
+        feature.NOTES |> Option.map (fun attribute -> asset.UnitDesc <- attribute) |> ignore
+        feature.LOCATION |> Option.map (fun attribute -> asset.AddressQualifier <- attribute) |> ignore
+        feature.X |> Option.map (fun attribute -> asset.XCoordinate <- attribute) |> ignore
+        feature.Y |> Option.map (fun attribute -> asset.YCoordinate <- attribute) |> ignore
+        feature.ZVALUE |> Option.map (fun attribute -> asset.ZCoordinate <- attribute) |> ignore
+        asset
+    member this.Add(ticket:string) = 
+                        Hansen.AssetManagement.Storm.StormValve.Provider.Hansen_AssetManagement_Storm_StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(
+                            ticket,
+                            this
+                        )
+                        |> Hansen.AssetManagement.Storm.StormValve.SoapClient.Add 
+
+
+type Complex = Hansen_AssetManagement_UsageArea_Complex
+type StormBackflowPreventer = Hansen_AssetManagement_Storm_StormBackflowPreventer
+type StormInlet = Hansen_AssetManagement_Storm_StormInlet
+type StormLevee = Hansen_AssetManagement_Storm_StormLevee
+type StormLiftStation = Hansen_AssetManagement_Storm_StormLiftStation
+type StormManhole = Hansen_AssetManagement_Storm_StormManhole
+type StormMiscellaneous = Hansen_AssetManagement_Storm_StormMiscellaneous
+type StormNode = Hansen_AssetManagement_Storm_StormNode
+type StormServiceLine = Hansen_AssetManagement_Storm_StormServiceLine
+type StormValve = Hansen_AssetManagement_Storm_StormValve
+(*
+    {Code = 0L;
+     Date = 11/9/2026 3:08:21 PM;
+     HasFailed = false;
+     IsNoDataFound = false;
+     IsSuccess = false;
+     Message = null;
+     Reference = null;
+     Severity = Success;
+     Stack = null;}
+*)
+
+type StormwaterAddResponse = 
+    | ComplexResponse of Hansen.AssetManagement.UsageArea.Complex.Provider.Hansen_AssetManagement_UsageArea_Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormBackflowPreventerResponse of Hansen.AssetManagement.Storm.StormBackflowPreventer.Provider.Hansen_AssetManagement_Storm_StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormInletResponse of Hansen.AssetManagement.Storm.StormInlet.Provider.Hansen_AssetManagement_Storm_StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormLeveeResponse of Hansen.AssetManagement.Storm.StormLevee.Provider.Hansen_AssetManagement_Storm_StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormLiftStationResponse of Hansen.AssetManagement.Storm.StormLiftStation.Provider.Hansen_AssetManagement_Storm_StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormManholeResponse of Hansen.AssetManagement.Storm.StormManhole.Provider.Hansen_AssetManagement_Storm_StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormMiscellaneousResponse of Hansen.AssetManagement.Storm.StormMiscellaneous.Provider.Hansen_AssetManagement_Storm_StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormNodeResponse of Hansen.AssetManagement.Storm.StormNode.Provider.Hansen_AssetManagement_Storm_StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormServiceLineResponse of Hansen.AssetManagement.Storm.StormServiceLine.Provider.Hansen_AssetManagement_Storm_StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+    | StormValveResponse of Hansen.AssetManagement.Storm.StormValve.Provider.Hansen_AssetManagement_Storm_StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResponse
+
+
+    member this.Code = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Code
+    member this.Date = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Date
+    member this.Message = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Message |> Option.ofObj
+    member this.Severity = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Severity.ToString() |> Hansen.Core.ResultSeverity.ofString
+    member this.IsSuccess = this.Severity.IsSuccess
+    member this.HasFailed = not this.IsSuccess
+    member this.IsNoDataFound = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.IsNoDataFound
+    member this.Reference = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Reference |> Option.ofObj
+    member this.Stack = 
+        match this with 
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | ComplexResponse response -> response.``Hansen.AssetManagement.UsageArea.Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormBackflowPreventerResponse response -> response.``Hansen.AssetManagement.Storm.StormBackflowPreventer_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormInletResponse response -> response.``Hansen.AssetManagement.Storm.StormInlet_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormLeveeResponse response -> response.``Hansen.AssetManagement.Storm.StormLevee_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormLiftStationResponse response -> response.``Hansen.AssetManagement.Storm.StormLiftStation_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormManholeResponse response -> response.``Hansen.AssetManagement.Storm.StormManhole_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormMiscellaneousResponse response -> response.``Hansen.AssetManagement.Storm.StormMiscellaneous_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormNodeResponse response -> response.``Hansen.AssetManagement.Storm.StormNode_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormServiceLineResponse response -> response.``Hansen.AssetManagement.Storm.StormServiceLine_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+        | StormValveResponse response -> response.``Hansen.AssetManagement.Storm.StormValve_Add_1B2M2Y8AsgTpgAmY7PhCfgAAResult``.Stack |> Option.ofObj
+type StormwaterAsset = 
+    | ComplexAsset of Complex
+    | StormBackflowPreventerAsset of StormBackflowPreventer
+    | StormInletAsset of StormInlet
+    | StormLeveeAsset of StormLevee
+    | StormLiftStationAsset of StormLiftStation
+    | StormManholeAsset of StormManhole
+    | StormMiscellaneousAsset of StormMiscellaneous
+    | StormNodeAsset of StormNode
+    | StormServiceLineAsset of StormServiceLine
+    | StormValveAsset of StormValve
+    static member tryStormwaterFeature (stormwaterFeature:StormwaterFeature) = 
+        match stormwaterFeature with
+        | StormwaterFeature feature -> None
+        | BridgeFeature feature -> None
+        | BridgePointFeature feature -> None
+        | ConduitFeature feature -> StormLiftStation.ofConduit feature |> StormLiftStationAsset |> Some
+        | ConnectivityFeature feature -> None
+        | CulvertCrossDrainFeature feature -> StormServiceLine.ofCulvertCrossDrain feature |> StormServiceLineAsset |> Some
+        | DamageFeature feature -> None
+        | DebrisTrapFeature feature -> StormValve.ofDebrisTrap feature |> StormValveAsset |> Some
+        | DitchFeature feature -> StormBackflowPreventer.ofDitch feature |> StormBackflowPreventerAsset |> Some
+        | DitchPointFeature feature -> None
+        | EndPointFeature feature -> StormNode.ofEndPoint feature |> StormNodeAsset |> Some
+        | GenericStormAssetFeature feature -> None
+        | InletFeature feature -> StormInlet.ofInlet feature |> StormInletAsset |> Some
+        | InterferenceFeature feature -> None
+        | JunctionFixedFeature feature -> StormManhole.ofJunctionFixed feature |> StormManholeAsset |> Some
+        | MediaPointsFeature feature -> None
+        | MediaPointsWithoutPhotosFeature feature -> None
+        | OutfallDrainageAreaFeature feature -> None
+        | OutfallDrainageAreaMOFFeature feature -> None
+        | OutfallDrainageAreaMS4Feature feature -> None
+        | OutfallFeature feature -> Complex.ofOutfall feature |> ComplexAsset |> Some
+        | PollutionControlBoxFeature feature -> None
+        | PrivatePointFeature feature -> None
+        | StormwaterPondDischargeFeature feature -> StormLevee.ofStormwaterPondDischarge feature |> StormLeveeAsset |> Some
+        | StormwaterPondFeature feature -> StormMiscellaneous.ofStormwaterPond feature |> StormMiscellaneousAsset |> Some
+        | StormwaterPondTopofBankFeature feature -> None
+    member this.Add (ticket:string) = 
+        match this with
+        | ComplexAsset complex -> complex.Add ticket |> ComplexResponse
+        | StormBackflowPreventerAsset stormBackflowPreventer -> stormBackflowPreventer.Add ticket |> StormBackflowPreventerResponse
+        | StormInletAsset stormInlet -> stormInlet.Add ticket |> StormInletResponse
+        | StormLeveeAsset stormLevee -> stormLevee.Add ticket |> StormLeveeResponse
+        | StormLiftStationAsset stormLiftStation -> stormLiftStation.Add ticket |> StormLiftStationResponse
+        | StormManholeAsset stormManhole -> stormManhole.Add ticket |> StormManholeResponse
+        | StormMiscellaneousAsset stormMiscellaneous -> stormMiscellaneous.Add ticket |> StormMiscellaneousResponse
+        | StormNodeAsset stormNode -> stormNode.Add ticket |> StormNodeResponse
+        | StormServiceLineAsset stormServiceLine -> stormServiceLine.Add ticket |> StormServiceLineResponse
+        | StormValveAsset stormValve -> stormValve.Add ticket |> StormValveResponse
+
+
+
+let progressDisplay =
+    AnsiConsole.Progress().Columns(
+        [|
+            TaskDescriptionColumn() :> ProgressColumn
+            ProgressBarColumn() :> ProgressColumn
+            PercentageColumn() :> ProgressColumn
+            ElapsedTimeColumn() :> ProgressColumn
+            RemainingTimeColumn() :> ProgressColumn
+        |]
+    )
+module StormwaterAsset = 
+    let Import (ticket:string) (stormwaterAssets:StormwaterAsset array) = 
+        progressDisplay.Start(
+            Func<ProgressContext, _>(fun context ->
+
+                let progress =
+                    context.AddTask(
+                        "Importing assets",
+                        maxValue = float stormwaterAssets.Length
+                    )
+
+                stormwaterAssets
+                |> Array.map (fun asset ->
+                    let result = asset.Add ticket
+                    progress.Increment(1.0)
+                    result
+                )
+            )
+        )
+
+
+
+    // member this.IsNoDataFound = 
+    // member this.IsSuccess = 
+    // member this.Message = 
+    // member this.Reference = 
+    // member this.Severity = 
+    // member this.Stack = 
+let mutable ticket = InforSecrets.Login.ticket
+
+let serviceLogin = ServiceLogin("Hansen8", InforSecrets.Login.username, InforSecrets.Login.password, ticket)
+let loginResponse = 
+    match Hansen.Core.Security.Login.SoapClient.ServiceLogin(serviceLogin) with 
+    | response 
+        when response.ServiceLoginResult.Severity = Hansen.Core.Security.Login.Provider.Hansen_Core_ResultSeverity.Success
+        && response.ticket <> ticket -> 
+            ticket <- response.ticket
+            Ok response
+    | response -> Error response
+
+
 module InforTest =
     let Connect () =
         let connection =
@@ -2443,348 +3042,34 @@ let assetFeatures =
     |> InforTest.Connect().SelectAsync<dbo.lc_stormwater_infrastructure>
     |> Async.AwaitTask
     |> Async.RunSynchronously
+    |> Seq.toArray
 
-let assetFeature = assetFeatures |> Seq.item 1
 let assetUnitIDs =
     assetFeatures
-    |> Seq.filter (fun assetFeature -> assetFeature.COMPKEY <> 1)
-    |> Seq.map (fun assetFeature -> assetFeature.UNITID.TrimStart('''))
-    |> Set.ofSeq
-type StormwaterFeature with
-    member this.UNITID =
-        match this with
-        | StormwaterFeature feature -> feature.UNITID
-        | BridgeFeature feature -> None
-        | BridgePointFeature feature -> None
-        | ConduitFeature feature -> feature.UNITID
-        | ConnectivityFeature feature -> None
-        | CulvertCrossDrainFeature feature -> feature.UNITID
-        | DamageFeature feature -> None
-        | DebrisTrapFeature feature -> feature.UNITID
-        | DitchFeature feature -> feature.UNITID
-        | DitchPointFeature feature -> None
-        | EndPointFeature feature -> feature.UNITID
-        | GenericStormAssetFeature feature -> None
-        | InletFeature feature -> feature.UNITID
-        | InterferenceFeature feature -> None
-        | JunctionFixedFeature feature -> feature.UNITID
-        | MediaPointsFeature feature -> None
-        | MediaPointsWithoutPhotosFeature feature -> None
-        | OutfallDrainageAreaFeature feature -> None
-        | OutfallDrainageAreaMOFFeature feature -> None
-        | OutfallDrainageAreaMS4Feature feature -> None
-        | OutfallFeature feature -> feature.UNITID
-        | PollutionControlBoxFeature feature -> None
-        | PrivatePointFeature feature -> None
-        | StormwaterPondDischargeFeature feature -> feature.UNITID
-        | StormwaterPondFeature feature -> feature.UNITID
-        | StormwaterPondTopofBankFeature feature -> None
+    |> Array.filter (fun assetFeature -> assetFeature.COMPKEY <> 1)
+    |> Array.map (fun assetFeature -> assetFeature.UNITID.TrimStart('''))
+    |> Set.ofArray
 
-let featureUnitIDs = features |> Seq.choose (fun feature -> feature.UNITID) |> Set.ofSeq
+
+let featureUnitIDs = features |> Array.choose (fun feature -> feature.UNITID) |> Set.ofArray
 assetUnitIDs.Count()
 featureUnitIDs.Count()
 let missingUnitIDs = featureUnitIDs - assetUnitIDs
 missingUnitIDs.Count()
 let missingFeatures =
         features
-        |> Seq.filter (fun feature ->
+        |> Array.filter (fun feature ->
             match feature.UNITID with
             | Some unitID -> missingUnitIDs.Contains unitID
             | None -> false)
-// missingFeatures[0]
-type LoginProvider = WsdlProvider<"""D:\webservices\Core\Security\Hansen.Core.Security.Login.wsdl""">
-let mutable ticket = InforSecrets.Login.ticket
-let serviceLogin = LoginProvider.ServiceLogin("Hansen8", InforSecrets.Login.username, InforSecrets.Login.password, ticket)
-let httpsBinding = new BasicHttpBinding(BasicHttpSecurityMode.Transport)
-// let loginSoapClient = new LoginProvider.LoginSoapClient(httpsBinding, new EndpointAddress("https://infortest.leoncountyfl.gov/test_webservices/Core/Security/Hansen.Core.Security.Login.asmx"))
-
-let loginSoapClient =
-    new LoginProvider.LoginSoapClient(httpsBinding, new EndpointAddress "https://infortest.leoncountyfl.gov/test_webservices/Core/Security/Hansen.Core.Security.Login.asmx")
-
-let response = loginSoapClient.ServiceLogin(serviceLogin)
-if ticket <> response.ticket then
-    ticket <- response.ticket
-
-type ComplexProvider = WsdlProvider<"""D:\webservices\AssetManagement\UsageArea\Hansen.AssetManagement.UsageArea.Complex.wsdl""">
-let ComplexSoapClient = new ComplexProvider.ComplexSoapClient(httpsBinding,new EndpointAddress "https://infortest.leoncountyfl.gov/test_webservices/AssetManagement/UsageArea/Hansen.AssetManagement.UsageArea.Complex.asmx")
-let complex = new ComplexProvider.Hansen_AssetManagement_UsageArea_Complex()
-let missingOutfalls = 
+let missingAssets = 
     missingFeatures
-    |> Seq.choose (fun feature -> 
-        match feature with 
-        | OutfallFeature outfall -> Some outfall
-        | _ -> None)
-let outfall = missingOutfalls |> Seq.head 
-complex
-outfall.UNITID |> Option.map (fun attribute -> complex.ID <- attribute)
-outfall.NOTES |> Option.map (fun attribute -> complex.UnitDesc <- attribute)
-outfall.X |> Option.map (fun attribute -> complex.XCoordinate <- attribute)
-outfall.Y |> Option.map (fun attribute -> complex.YCoordinate <- attribute)
+    |> Array.choose StormwaterAsset.tryStormwaterFeature
+let importResponses = 
+    missingAssets
+    |> StormwaterAsset.Import ticket
 
-let addResponse =
-    ComplexSoapClient.Add
-    <| ComplexProvider.Hansen_AssetManagement_UsageArea_Complex_Add_1B2M2Y8AsgTpgAmY7PhCfgAA(ticket, complex)
-(*
-type StormInletProvider = WsdlProvider<"""D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInlet.wsdl"""> 
-type StormInletCollection = WsdlProvider<"""D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInletCollection.wsdl"""> 
-type StormInletType = WsdlProvider<"""D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInletType.wsdl"""> 
-type StormInletTypeCollection = WsdlProvider<"""D:\webservices\AssetManagement\Storm\Hansen.AssetManagement.Storm.StormInletTypeCollection.wsdl"""> let StormInletSoapClient = new StormInletProvider.StormInletSoapClient(httpsBinding, new EndpointAddress("https://infortest.leoncountyfl.gov/test_webservices/AssetManagement/Storm/Hansen.AssetManagement.Storm.StormInlet.asmx"))
-
-[<Literal>]
-let webservicesDirectoryPath = @"\\InforTest\www\test\webservices"
-let webservicesDirectory = DirectoryInfo webservicesDirectoryPath
-let wsdlFiles = webservicesDirectory.GetFiles("*.wsdl", SearchOption.AllDirectories)
-let groupedServices = 
-    wsdlFiles
-    |> Array.map (fun file ->  
-        let lastIndex = file.stem.ToCharArray() |> Array.findIndexBack (fun character -> character = '.')
-        let name = file.stem[lastIndex + 1 ..]
-        let productFamily = file.stem[..lastIndex - 1]
-        let providerPath = file.FullName.Replace(@"\\InforTest\www\test","D:" )
-        {|
-            productFamily = productFamily
-            name = name
-            lastIndex = lastIndex
-            providerSring = sprintf "type %s = WsdlProvider<\"\"\"%s\"\"\">" name providerPath
-
-        |}
-    )
-    |> Array.groupBy (fun wsdl -> wsdl.productFamily)
-let productFamily, services = groupedServices |> Array.find (fun (productFamily, services) -> productFamily = "Hansen.AssetManagement.Storm")
-services[0]
-let fsxWebServices = Directory.CreateDirectory @"D:\https\com\github\eristocrates\ipa\fsx\WebServices"
-let fsxFile = Path.Combine(fsxWebServices.FullName, $"{productFamily}.fsx") |> FileInfo
-let directives = 
-    $"""
-#I @"D:\https\com\github\eristocrates\FSharp.Data.WsdlProvider\src\FSharp.Data.WsdlProvider.Runtime\bin\Release\net8.0"
-#I @"D:\https\com\github\eristocrates\FSharp.Data.WsdlProvider\src\FSharp.Data.WsdlProvider.DesignTime\bin\Release\net8.0"
-#r "FSharp.Data.WsdlProvider.Runtime.dll"
-#r "FSharp.Data.WsdlProvider.DesignTime.dll"
-open FSharp.Data
-    """
-let fsxContent = services |> Array.map (fun service -> service.providerSring)  |> Array.insertAt 0 directives
-File.WriteAllLines(fsxFile.FullName, fsxContent)
-type WebServices = WebServiceDescriptionProvider<webservicesDirectoryPath>
-open type WebServices.AssetManagement.Storm
-Hansen.AssetManagement.Storm.StormInlet.ServiceInfo
-
-type JsonValue with
-    /// Creates an XML representation of a JSON value (works
-    /// only when the top-level value is an object or an array)
-    static member toXml(x: JsonValue) =
-        // Helper functions for constructing XML
-        // attributes and XML elements
-        let attr name value =
-            XAttribute(XName.Get name, value) :> XObject
-
-        let elem name (value: obj) =
-            XElement(XName.Get name, value) :> XObject
-
-        // Inner recursive function that implements the conversion
-        let rec toXml =
-            function
-            // Primitive values are returned as objects
-            | JsonValue.Null -> null
-            | JsonValue.Boolean b -> b :> obj
-            | JsonValue.Number number -> number :> obj
-            | JsonValue.Float number -> number :> obj
-            | JsonValue.String s -> s :> obj
-
-            // JSON object becomes a collection of XML
-            // attributes (for primitives) or child elements
-            | JsonValue.Record properties ->
-                properties
-                |> Array.map (fun (key, value) ->
-                    match value with
-                    | JsonValue.String s -> attr key s
-                    | JsonValue.Boolean b -> attr key b
-                    | JsonValue.Number n -> attr key n
-                    | JsonValue.Float n -> attr key n
-                    | _ -> elem key (toXml value))
-                :> obj
-
-            // JSON array is turned into a
-            // sequence of <item> elements
-            | JsonValue.Array elements -> elements |> Array.map (fun item -> elem "item" (toXml item)) :> obj
-
-        // Perform the conversion and cast the result to sequence
-        // of objects (may fail for unexpected inputs!)
-        (toXml x) :?> XObject seq
-
-type FSharpRecord<'RecordType> with
-    member this.xmlDocument(rootElementName: string) : XDocument =
-        JsonConvert.DeserializeXNode(this.jsonString, rootElementName)
-
-    member this.xmlString(rootElementName: string) =
-        this.xmlDocument(rootElementName).ToString()
-
-let jsonString = featureClassRecord.jsonString
-let xmlString = featureClassRecord.xmlString featureClassRecord.value.table.TableName
-xmlString
-// InforTestSql.TestOperations.ASSETMANAGEMENT_STORM.COMPSTIN.
-*)
-(*
-open System
-open System.ServiceModel
-open System.ServiceModel.Channels
-
-let loginClientType = typeof<LoginProvider.LoginSoapClient>
-
-let expectedBindingType =
-    loginClientType.GetConstructors()
-    |> Array.pick (fun constructorInfo ->
-        let parameters = constructorInfo.GetParameters()
-
-        if parameters.Length = 2 && parameters.[1].ParameterType = typeof<EndpointAddress> then
-            Some parameters.[0].ParameterType
-        else
-            None)
-
-printfn "Expected binding type:"
-printfn "%s" expectedBindingType.AssemblyQualifiedName
-
-printfn "Current WCF binding type:"
-printfn "%s" typeof<Binding>.AssemblyQualifiedName
-
-printfn "Identical binding types: %b" (expectedBindingType = typeof<Binding>)
-
-printfn "BasicHttpBinding is assignable: %b" (expectedBindingType.IsAssignableFrom(typeof<BasicHttpBinding>))
-
-open System
-open System.Runtime.Loader
-open System.ServiceModel
-
-let rec inspectType (t: Type) =
-    if not (isNull t) then
-        let context =
-            AssemblyLoadContext.GetLoadContext(t.Assembly)
-
-        printfn "Type: %s" t.FullName
-        printfn "Assembly: %s" t.Assembly.FullName
-        printfn "Location: %s" t.Assembly.Location
-        printfn "Load context: %s" context.Name
-        printfn ""
-
-        inspectType t.BaseType
-
-printfn "=== BasicHttpBinding inheritance ==="
-inspectType typeof<BasicHttpBinding>
-
-printfn "=== Constructor's expected Binding ==="
-inspectType expectedBindingType
-
-open System
-open System.Reflection
-
-type DiagnosticDispatchProxy() =
-    inherit DispatchProxy()
-
-    override _.Invoke(_method: MethodInfo, _arguments: obj[]) : obj =
-        null
-
-let soapInterface =
-    typeof<LoginProvider.LoginSoapClient>.BaseType
-        .GetGenericArguments()
-    |> Array.exactlyOne
-
-printfn "SOAP interface: %s" soapInterface.FullName
-printfn "Is interface: %b" soapInterface.IsInterface
-
-for methodInfo in soapInterface.GetMethods() do
-    printfn
-        "%s | Return: %O | Static: %b | Abstract: %b"
-        methodInfo.Name
-        methodInfo.ReturnType
-        methodInfo.IsStatic
-        methodInfo.IsAbstract
-
-let proxy =
-    DispatchProxy.Create(
-        soapInterface,
-        typeof<DiagnosticDispatchProxy>
-    )
-
-printfn "Proxy created: %s" (proxy.GetType().FullName)
-
-type IServiceLoginSignatureProbe =
-
-    abstract member ServiceLogin:
-        LoginProvider.ServiceLogin ->
-        LoginProvider.ServiceLoginResponse
-let probe =
-    DispatchProxy.Create< IServiceLoginSignatureProbe, DiagnosticDispatchProxy >()
-
-printfn "Created: %s" (probe.GetType().FullName)
-
-open System
-open System.Reflection
-open System.Reflection.Emit
-
-let sourceMethods = soapInterface.GetMethods()
-
-let assemblyBuilder =
-    AssemblyBuilder.DefineDynamicAssembly(
-        AssemblyName("LoginSignatureProbes_" + Guid.NewGuid().ToString("N")),
-        AssemblyBuilderAccess.Run
-    )
-
-let moduleBuilder =
-    assemblyBuilder.DefineDynamicModule("LoginSignatureProbes")
-
-let createInterface (name: string) (methods: MethodInfo[]) =
-
-    let interfaceBuilder =
-        moduleBuilder.DefineType(
-            name,
-            TypeAttributes.Public |||
-            TypeAttributes.Interface |||
-            TypeAttributes.Abstract
-        )
-
-    let methodAttributes =
-        MethodAttributes.Public |||
-        MethodAttributes.Abstract |||
-        MethodAttributes.Virtual |||
-        MethodAttributes.NewSlot |||
-        MethodAttributes.HideBySig
-
-    for methodInfo in methods do
-        let parameterTypes =
-            methodInfo.GetParameters()
-            |> Array.map (fun parameter -> parameter.ParameterType)
-
-        interfaceBuilder.DefineMethod(
-            methodInfo.Name,
-            methodAttributes,
-            methodInfo.ReturnType,
-            parameterTypes
-        )
-        |> ignore
-
-    interfaceBuilder.CreateType()
-
-let testInterface (name: string) (methods: MethodInfo[]) =
-    try
-        let interfaceType = createInterface name methods
-
-        DispatchProxy.Create(
-            interfaceType,
-            typeof<DiagnosticDispatchProxy>
-        )
-        |> ignore
-
-        printfn "PASS: %s" name
-
-    with exceptionValue ->
-        printfn "FAIL: %s" name
-        printfn "  %s" exceptionValue.Message
-
-sourceMethods
-|> Array.iteri (fun index methodInfo ->
-    testInterface
-        (sprintf "Probe_%02d_%s" index methodInfo.Name)
-        [| methodInfo |]
-)
-
-testInterface "Probe_AllMethods" sourceMethods
-*)
+let failedImports = 
+    importResponses
+    |> Array.filter (fun response -> response.HasFailed)
+let response = missingAssets[1].Add ticket 

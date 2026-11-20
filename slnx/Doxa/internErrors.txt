@@ -1,0 +1,676 @@
+
+D:\https\cc\prefix\popular\all.ttl :
+	One or more errors occurred. (Didn't find expected : Character while attempting to parse Prefix at content:
+PREFIX
+Prefixes must end in a Colon Character)
+
+D:\https\com\github\eristocrates\externalism\representation\work\ada\api.ttl :
+	One or more errors occurred. (Didn't find expected : Character while attempting to parse Prefix at content:
+rdf
+Prefixes must end in a Colon Character)
+
+D:\https\com\github\linkml\linkml\tests\data\hp_f.ttl :
+	One or more errors occurred. (Unable to resolve the Datatype 'xsd:anyURI' due to the following error:
+The Namespace URI for the given Prefix 'xsd' is not known by the in-scope NamespaceMapper)
+
+D:\https\org\w3\www\ns\activitystreams&num;\text\turtle.ttl :
+	One or more errors occurred. (Unable to resolve the QName ':' due to the following error:
+Cannot resolve the QName ':' in the Default Namespace since the namespace is not defined.  Did you to forget to define a namespace for the : prefix?)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\llm\summaries\platonic statement example.ttl :
+	One or more errors occurred. (Unable to resolve the QName ':PlatonicStatementConstraint' due to the following error:
+Cannot resolve the QName ':PlatonicStatementConstraint' in the Default Namespace since the namespace is not defined.  Did you to forget to define a namespace for the : prefix?)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\profiling-03.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'dcterms:conformsTo' due to the following error:
+The Namespace URI for the given Prefix 'dcterms' is not known by the in-scope NamespaceMapper)
+
+D:\http\org\example\dctap&num;\text\turtle.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'dcterms:title' due to the following error:
+The Namespace URI for the given Prefix 'dcterms' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\prov-activity.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'ex:dg' due to the following error:
+The Namespace URI for the given Prefix 'ex' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\prov-simple.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'ex:dg' due to the following error:
+The Namespace URI for the given Prefix 'ex' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\01.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'ex:ont-M' due to the following error:
+The Namespace URI for the given Prefix 'ex' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\02.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'ex:ont-M' due to the following error:
+The Namespace URI for the given Prefix 'ex' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\03.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'ex:ont-M' due to the following error:
+The Namespace URI for the given Prefix 'ex' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\representation\referential\oscaf\shared-desktop-ontologies-0.11.0\tmo\tmo-out.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'owl:Class' due to the following error:
+The Namespace URI for the given Prefix 'owl' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\representation\referential\oscaf\shared-desktop-ontologies-0.11.0\tmo\tmo.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'owl:Class' due to the following error:
+The Namespace URI for the given Prefix 'owl' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\owlcs\owlapi\contract\src\test\resources\importNoOntology\subject-amy.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'owl:Ontology' due to the following error:
+The Namespace URI for the given Prefix 'owl' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\owlcs\owlapi\contract\src\test\resources\importNoOntology\subject-bob.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'owl:Ontology' due to the following error:
+The Namespace URI for the given Prefix 'owl' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\owlcs\owlapi\contract\src\test\resources\importNoOntology\subject-sue.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'owl:Ontology' due to the following error:
+The Namespace URI for the given Prefix 'owl' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\profile-core.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'prof:Profile' due to the following error:
+The Namespace URI for the given Prefix 'prof' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\profile-nr.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'prof:Profile' due to the following error:
+The Namespace URI for the given Prefix 'prof' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\profiling-02.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'prof:Profile' due to the following error:
+The Namespace URI for the given Prefix 'prof' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\cross-concat-sequence\mapping.rml.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rdf:_1' due to the following error:
+The Namespace URI for the given Prefix 'rdf' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\stream\joins\dynamic_window\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rdf:type' due to the following error:
+The Namespace URI for the given Prefix 'rdf' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\stream\joins\dynamic_window\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rdf:type' due to the following error:
+The Namespace URI for the given Prefix 'rdf' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\stream\joins\dynamic_window\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rdf:type' due to the following error:
+The Namespace URI for the given Prefix 'rdf' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\stream\joins\RMLTC0009b-CSV-STREAM\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rmls:joinConfig' due to the following error:
+The Namespace URI for the given Prefix 'rmls' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\stream\joins\RMLTC0009b-CSV-STREAM\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rmls:joinConfig' due to the following error:
+The Namespace URI for the given Prefix 'rmls' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\stream\joins\RMLTC0009b-CSV-STREAM\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rmls:joinConfig' due to the following error:
+The Namespace URI for the given Prefix 'rmls' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC1032-XML\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'rr:TriplesMap' due to the following error:
+The Namespace URI for the given Prefix 'rr' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-fno-test-cases\RMLFNOTCF008\mapping.rml.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'schema:description' due to the following error:
+The Namespace URI for the given Prefix 'schema' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-profiling\examples\profiling-01.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'sh:ShapesGraph' due to the following error:
+The Namespace URI for the given Prefix 'sh' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\shacl12-vocabularies\profiles\cd1.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'shpt:cd1' due to the following error:
+The Namespace URI for the given Prefix 'shpt' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\vocab.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'skos:closeMatch' due to the following error:
+The Namespace URI for the given Prefix 'skos' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\llm\summaries\vocab.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'skos:closeMatch' due to the following error:
+The Namespace URI for the given Prefix 'skos' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\joins-and-targets\mapping.rml.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'void:Dataset' due to the following error:
+The Namespace URI for the given Prefix 'void' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\web-of-things\ldes\defaults\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'void:Dataset' due to the following error:
+The Namespace URI for the given Prefix 'void' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\web-of-things\ldes\paths\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'void:Dataset' due to the following error:
+The Namespace URI for the given Prefix 'void' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC1025-CSV\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the QName 'xsd:boolean' due to the following error:
+The Namespace URI for the given Prefix 'xsd' is not known by the in-scope NamespaceMapper)
+
+D:\https\com\github\w3c\data-shapes\data-shapes-test-suite\tests\core\node\maxLength-001.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'a:b' due to the following error:
+Invalid URI: A Dos path must be rooted, for example, 'c:\\'.)
+
+D:\https\com\github\w3c\data-shapes\data-shapes-test-suite\tests\core\node\minLength-001.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'a:b' due to the following error:
+Invalid URI: A Dos path must be rooted, for example, 'c:\\'.)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\core\node\maxLength-001.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'a:b' due to the following error:
+Invalid URI: A Dos path must be rooted, for example, 'c:\\'.)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\core\node\minLength-001.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'a:b' due to the following error:
+Invalid URI: A Dos path must be rooted, for example, 'c:\\'.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\metadata-test-cases\metadata-dataset-level\turtle\target_metadata.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./generated_metadata.ttl' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\bluebike\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001a\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001b\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001c\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001d\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001e\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001f\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001g\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001h\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002a\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002b\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002c\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002d\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002e\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002f\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002g\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003a\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003b\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003c\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003d\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003e\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003f\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003g\base.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-base.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\bluebike\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001a\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001b\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001c\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001d\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001e\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001f\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001g\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0001h\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002a\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002b\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002c\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002d\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002e\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002f\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0002g\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003a\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003b\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003c\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003d\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003e\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003f\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\rml-ldes\RMLLDES0003g\change.rml.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'file://./output-change.nq' due to the following error:
+Invalid URI: The hostname could not be parsed.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\web-of-things\logical-target\sparql\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:%PORT%/ds1' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0000-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0001a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0001b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0002a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0002b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0002g-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0002h-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0003c-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0004a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0004b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0006a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007c-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007d-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007e-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007f-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007g-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0007h-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0008a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0008b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0008c-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0009a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0009b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0012a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC0012b-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\test-cases\RMLTC1029a-SPARQL\mapping.ttl :
+	One or more errors occurred. (Unable to resolve the URI 'http://localhost:PORT/ds1/sparql' due to the following error:
+Invalid URI: Invalid port specified.)
+
+D:\https\com\github\w3c\data-shapes\unmaintained\data-shapes-primer\ldomsquare.ldom.ttl :
+	One or more errors occurred. ([ATToken at Line 15 Column 37 to Line 15 Column 38] Unexpected Token 'VDS.RDF.Parsing.Tokens.ATToken' encountered, expected a . to terminate a Base/Prefix Directive)
+
+D:\https\org\w3id\amv&num;\text\turtle.ttl :
+	One or more errors occurred. ([DotToken at Line 521 Column 19 to Line 521 Column 20] Unexpected Token 'VDS.RDF.Parsing.Tokens.DotToken' encountered while trying to parse a Predicate Object list)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-yaml\src\test\resources\DuplicateKeys.ttl :
+	One or more errors occurred. ([EOFToken at Line 13 Column 2 to Line 13 Column 2] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-yaml\src\test\resources\Foo.ttl :
+	One or more errors occurred. ([EOFToken at Line 13 Column 2 to Line 13 Column 2] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\NullStringsTrue.ttl :
+	One or more errors occurred. ([EOFToken at Line 15 Column 1 to Line 15 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-markdown\src\test\resources\Link.ttl :
+	One or more errors occurred. ([EOFToken at Line 15 Column 85 to Line 15 Column 85] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-markdown\src\test\resources\YamlFrontMatter.ttl :
+	One or more errors occurred. ([EOFToken at Line 16 Column 1 to Line 16 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\MemberFalse.ttl :
+	One or more errors occurred. ([EOFToken at Line 17 Column 1 to Line 17 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\MemberTrue.ttl :
+	One or more errors occurred. ([EOFToken at Line 17 Column 1 to Line 17 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\NullStringsFalse.ttl :
+	One or more errors occurred. ([EOFToken at Line 17 Column 1 to Line 17 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\TrimStringsFalse.ttl :
+	One or more errors occurred. ([EOFToken at Line 17 Column 1 to Line 17 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\SPARQL-Anything\sparql.anything\sparql-anything-it\src\test\resources\TrimStringsTrue.ttl :
+	One or more errors occurred. ([EOFToken at Line 17 Column 1 to Line 17 Column 1] Unexpected Token 'VDS.RDF.Parsing.Tokens.EOFToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\thoughts\ontology-design.ttl :
+	One or more errors occurred. ([EOFToken at Line 3 Column 31 to Line 3 Column 31] Unexpected end of file while trying to parse an Object list)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\double-join\mapping.rml.ttl :
+	One or more errors occurred. ([EOFToken at Line 41 Column 1 to Line 41 Column 1] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\double-join\mapping.rml.ttl :
+	One or more errors occurred. ([EOFToken at Line 41 Column 1 to Line 41 Column 1] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\double-join\mapping.rml.ttl :
+	One or more errors occurred. ([EOFToken at Line 41 Column 1 to Line 41 Column 1] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\exampleGraphMap\moon-walkers.output.ttl :
+	One or more errors occurred. ([EOFToken at Line 85 Column 76 to Line 85 Column 76] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\exampleGraphMap\moon-walkers.output.ttl :
+	One or more errors occurred. ([EOFToken at Line 85 Column 76 to Line 85 Column 76] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\exampleGraphMap\moon-walkers.output.ttl :
+	One or more errors occurred. ([EOFToken at Line 85 Column 76 to Line 85 Column 76] Unexpected end of file while trying to parse a Predicate Object list)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\core\property\reifierShape-001.ttl :
+	One or more errors occurred. ([EndAnnotationToken at Line 14 Column 27 to Line 14 Column 29] Unexpected Token 'VDS.RDF.Parsing.Tokens.EndAnnotationToken' encountered while trying to parse a Predicate Object list)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\core\property\reifierShape-002.ttl :
+	One or more errors occurred. ([EndAnnotationToken at Line 36 Column 26 to Line 36 Column 28] Unexpected Token 'VDS.RDF.Parsing.Tokens.EndAnnotationToken' encountered while trying to parse a Predicate Object list)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\object.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 24 Column 25 to Line 24 Column 26] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\subject.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 24 Column 26 to Line 24 Column 27] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\isTriple.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 24 Column 27 to Line 24 Column 28] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\predicate.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 24 Column 28 to Line 24 Column 29] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\triple.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 28 Column 17 to Line 28 Column 18] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex\constant.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 43 Column 20 to Line 43 Column 21] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\inference-rules\run-once-example.ttl :
+	One or more errors occurred. ([LeftBracketToken at Line 95 Column 24 to Line 95 Column 25] Unexpected Token 'VDS.RDF.Parsing.Tokens.LeftBracketToken' encountered, this Token is not valid as the subject of a quoted triple)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\core\property\uniqueLang-003.ttl :
+	One or more errors occurred. ([Line 14 Column 30] Unexpected Content 'ar--ltr' encountered, expected a valid Language Specifier)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\new-test-cases\core\RMLTC0023c-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 14 Column 43] Invalid escape sequence encountered, \a is not a valid escape sequence in the current token)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\new-test-cases\core\RMLTC0023f-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 14 Column 45] Invalid escape sequence encountered, \a is not a valid escape sequence in the current token)
+
+D:\https\com\github\RMLio\rmlmapper-java\src\test\resources\new-test-cases\core\RMLTC0023d-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 14 Column 46] Invalid escape sequence encountered, \} is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\natural-language-processing\spacy\crawler\skedpal\skos_by_source\skos_concepts_0.ttl :
+	One or more errors occurred. ([Line 14472 Column 30] The value of the Plain Literal 'Update' is not valid in Turtle.  Turtle supports Boolean, Integer, Decimal and Double Plain Literals)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\natural-language-processing\spacy\crawler\skedpal\triples\knowledge_graph.ttl :
+	One or more errors occurred. ([Line 1588 Column 6] The QName :100% is not valid in Turtle)
+
+D:\http\org\purl\spar\fivestars&sol;\text\turtle.ttl :
+	One or more errors occurred. ([Line 2 Column 21] The value of the Plain Literal 'Too' is not valid in Turtle.  Turtle supports Boolean, Integer, Decimal and Double Plain Literals)
+
+D:\http\org\purl\spar\fr&sol;\text\turtle.ttl :
+	One or more errors occurred. ([Line 2 Column 21] The value of the Plain Literal 'Too' is not valid in Turtle.  Turtle supports Boolean, Integer, Decimal and Double Plain Literals)
+
+D:\http\org\purl\spar\frbr&sol;\text\turtle.ttl :
+	One or more errors occurred. ([Line 2 Column 21] The value of the Plain Literal 'Too' is not valid in Turtle.  Turtle supports Boolean, Integer, Decimal and Double Plain Literals)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-CSV\mapping.ttl :
+	One or more errors occurred. ([Line 22 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\failing\rml-testcases\RMLTC0010c-CSV\mapping.ttl :
+	One or more errors occurred. ([Line 22 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-CSV\mapping.ttl :
+	One or more errors occurred. ([Line 22 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-XML\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\failing\rml-testcases\RMLTC0010c-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\failing\rml-testcases\RMLTC0010c-XML\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-JSON\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\failing\rml-testcases\RMLTC0010c-XML\mapping.ttl :
+	One or more errors occurred. ([Line 23 Column 34] Invalid escape sequence encountered, \{ is not a valid escape sequence in the current token)
+
+D:\https\com\github\eristocrates\externalism\execution\query\work\org\test\uresult.ttl :
+	One or more errors occurred. ([Line 24 Column 133] The QName json:songlist.json:songs:_1:search_artist is not valid in Turtle)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\langdir.ttl :
+	One or more errors occurred. ([Line 24 Column 39] Unexpected Content 'en--ltr' encountered, expected a valid Language Specifier)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\hasLangdir.ttl :
+	One or more errors occurred. ([Line 24 Column 42] Unexpected Content 'en--ltr' encountered, expected a valid Language Specifier)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\node-expr\shnex-sparql\strlangdir.ttl :
+	One or more errors occurred. ([Line 28 Column 30] Unexpected Content 'en--ltr' encountered, expected a valid Language Specifier)
+
+D:\https\com\github\w3c\data-shapes\shacl12-test-suite\tests\sparql-rl\eval2\link-1-data.ttl :
+	One or more errors occurred. ([Line 3 Column 15] Unexpected Character (Code 126) ~ was encountered)
+
+D:\https\com\github\eristocrates\externalism\representation\referential\https\org\dbpedia\Rhetori.ttl :
+	One or more errors occurred. ([Line 4103 Column 21] The QName dbr:Groupe_µ is not valid in Turtle)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\nlp\spacy.ttl :
+	One or more errors occurred. ([Line 5 Column 19] The value of the Plain Literal 'Segmenting' is not valid in Turtle.  Turtle supports Boolean, Integer, Decimal and Double Plain Literals)
+
+D:\https\com\github\eristocrates\externalism\representation\thought-capture\todo-lsps copy-duplicates.ttl :
+	One or more errors occurred. ([LiteralToken at Line 10 Column 16 to Line 10 Column 46] Unexpected Token 'VDS.RDF.Parsing.Tokens.LiteralToken' encountered while trying to parse a Predicate Object list)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\thoughts\discord.ttl :
+	One or more errors occurred. ([LiteralToken at Line 9 Column 14 to Line 9 Column 32] Unexpected Token 'VDS.RDF.Parsing.Tokens.LiteralToken' encountered while trying to parse a Predicate Object list)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\failing\fno-testcases\RMLFNOTC0016-CSV\output.ttl :
+	One or more errors occurred. ([UriToken at Line 1 Column 70 to Line 1 Column 75] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\failing\fno-testcases\RMLFNOTC0016-CSV\output.ttl :
+	One or more errors occurred. ([UriToken at Line 1 Column 70 to Line 1 Column 75] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\failing\fno-testcases\RMLFNOTC0016-CSV\output.ttl :
+	One or more errors occurred. ([UriToken at Line 1 Column 70 to Line 1 Column 75] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphPreMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphSubMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\exampleGraphMap\exampleGraphObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\exampleGraphMap\exampleGraphPreMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\exampleGraphMap\exampleGraphSubMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphPreMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphSubMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 82 to Line 3 Column 111] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\RMLio\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphRefObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 93 to Line 3 Column 122] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\target\test-classes\exampleGraphMap\exampleGraphRefObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 93 to Line 3 Column 122] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)
+
+D:\https\com\github\eristocrates\externalism\preintegrative-noise\work\conversion\RMLStreamer\src\test\resources\exampleGraphMap\exampleGraphRefObjMap.output.ttl :
+	One or more errors occurred. ([UriToken at Line 3 Column 93 to Line 3 Column 122] Unexpected Token 'VDS.RDF.Parsing.Tokens.UriToken' encountered while trying to parse an Object list, expected a comma, semicolon or dot to terminate the current Triple)

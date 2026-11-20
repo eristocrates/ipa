@@ -57,6 +57,11 @@ open MimeDetective
 // open Newtonsoft.Json
 // open Newtonsoft.Json.Linq
 // open NJsonSchema
+#r "nuget: FSharp.Logf"
+#r "nuget: Microsoft.Extensions.Logging"
+#r "nuget: Microsoft.Extensions.Logging.Console"
+open Microsoft.Extensions.Logging
+open FSharp.Logf
 open NLanguageTag
 // open NuGet
 // open NuGet.CatalogReader
@@ -120,6 +125,16 @@ open Microsoft.FSharp.Reflection
 open Microsoft.VisualBasic.FileIO
 open System.Numerics
 open PuppeteerSharp.Input
+#r "nuget: ChromeProtocol.Core"
+#r "nuget: ChromeProtocol.Runtime"
+#r "nuget: ChromeProtocol.Domains"
+#r "nuget: ChromeProtocol.Usage"
+open ChromeProtocol
+open ChromeProtocol.Core
+open ChromeProtocol.Runtime
+open ChromeProtocol.Domains
+open ChromeProtocol.Usage
+open ChromeProtocol.Runtime.Messaging.WebSockets
 
 type JsonNode = Nodes.JsonNode
 type JsonNodeObject = Nodes.JsonObject
@@ -540,6 +555,26 @@ type CdpRealm(frame: CdpFrame) as this =
 
             ValueTask(dispose :> Task)
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 type BrowserApi.Dom.NodeList with
     member this.asElements =
         Array.init (int this.Length) (fun index ->
@@ -590,6 +625,7 @@ type HtmlNode with
     member this.elements = this.Elements()
     member this.asString = this.ToString()
     member this.tag = this.Name()
+
 
 type JavascriptBuilder() =
 
@@ -678,7 +714,14 @@ type JavascriptBuilder() =
     }
 
 let javascript = JavascriptBuilder()
+(*
 
+javascript {
+    let document = new BrowserApi.Dom.Document()
+    return fun () -> document.VisibilityState
+}
+
+*)
 let javascriptLiteral = javascript { return fun (element: IElement) -> element.OuterHtml }
 
 type SeleniumKey =
@@ -868,7 +911,7 @@ type IPage with
 type IFrame with
     member this.asCdp = this :?> CdpFrame
 
-type Target with
+type PuppeteerSharp.Target with
     member this.asCdp = this :?> CdpTarget
 type ITarget with
     member this.asCdp = this :?> CdpTarget
@@ -1109,7 +1152,7 @@ type EdgeFrame = {
 }
 
 type EdgePage = {
-    dramaturge: Page
+    dramaturge: Dramaturge.Page
     puppeteer: CdpPage
     irl: Irl
     window: WebDriverWindow
@@ -1127,7 +1170,7 @@ type EdgePage = {
         page.dramaturge.BringToFrontAsync() |> awaitUnit
     member this.front = EdgePage.BringToFront this
 
-type Browser with
+type Dramaturge.Browser with
     member this.pages = this.Pages |> Seq.toArray
 type EdgeBrowser = {
     canopy: RemoteWebDriver
@@ -1457,6 +1500,8 @@ let cancellation = new CancellationTokenSource()
 
 let edge = EdgeBrowser.Connect()
 
+
+
 let networkTrafficMonitor =
     let options = new NetworkTrafficMonitorOptions()
     options.MaxBodySize <- 200000000UL
@@ -1464,9 +1509,108 @@ let networkTrafficMonitor =
 networkTrafficMonitor.StartMonitoringAsync() |> awaitUnit
 let networkTrafficCollector = NetworkTraffic.collect networkTrafficMonitor networkMailbox cancellation.Token
 Async.Start(networkTrafficCollector, cancellation.Token)
+
 // TODO look into opensearch https://github.com/dewitt/opensearch/blob/master/opensearch-1-1-draft-6.md#opensearch-description-document
-let pages = edge.InventoryPages()
+
+
+// https://leoncountyfl.samanage.com/login
+// let pages = edge.InventoryPages()
+
+
+open WebDriverBiDi.Script
+
+let request = EvaluateCommandParameters("document", ContextTarget(page.Id), true)
+
+request.ResultOwnership <- Nullable(ResultOwnership.Root)
+
+let result =
+    edge.dramaturge.Driver.Script.EvaluateAsync(request)
+    |> fun operation -> operation.GetAwaiter().GetResult()
+
+let documentHandle =
+    match result with
+    | :? EvaluateResultSuccess as success ->
+        match success.Result with
+        | :? NodeRemoteValue as document ->
+            match Option.ofObj document.Handle with
+            | Some handle -> handle
+            | None -> failwith "Document returned without a retained handle."
+
+        | value -> failwith $"Expected a DOM node, received {value.Type}."
+
+    | :? EvaluateResultException as error -> failwith error.ExceptionDetails.Text
+
+    | _ -> failwith "Unexpected BiDi script result."
+
+
+
+let documentReference =
+    match result with
+    | :? EvaluateResultSuccess as success -> (success.Result :?> NodeRemoteValue).ToRemoteObjectReference()
+    | _ -> failwith "Expected a successful document evaluation."
+
+let propertyRequest = CallFunctionCommandParameters("(target, propertyName) => target[propertyName]", ContextTarget(page.Id), true)
+
+propertyRequest.Arguments.Add(documentReference)
+propertyRequest.Arguments.Add(LocalValue.String("visibilityState"))
+
+let propertyResult =
+    edge.dramaturge.Driver.Script.CallFunctionAsync(propertyRequest)
+    |> fun operation -> operation.GetAwaiter().GetResult()
+
+let visibilityState =
+    match propertyResult with
+    | :? EvaluateResultSuccess as success ->
+        match success.Result with
+        | :? StringRemoteValue as value -> value.Value
+        | value -> failwith $"Expected a string, received {value.Type}."
+
+    | :? EvaluateResultException as error -> failwith error.ExceptionDetails.Text
+
+    | _ -> failwith "Unexpected BiDi result."
+
+
+(*
 let browser = edge.dramaturge.DefaultBrowser
+
+let loggerFactory =
+    LoggerFactory.Create(fun builder ->
+        builder
+            .AddConsole()
+            .SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Debug)
+        |> ignore
+    )
+
+let logger =
+    loggerFactory.CreateLogger("ChromeProtocol")
+
+let cdp =
+    let client = 
+        new DefaultProtocolClient(
+            Uri(cdpVersion().webSocketDebuggerUrl),
+            logger
+        )
+    client.ConnectAsync()
+    |> Async.AwaitTask
+    |> Async.RunSynchronously
+    client
+
+let targets = cdp.SendCommandAsync(Target.GetTargets()).Result
+
+sprintf "%A" targets  |> String.Clipboard.clip
+*)
+// https://bannerprodssb.leoncountyfl.gov:8449/EmployeeSelfService
+
+module gov =
+    let tld = PublicSuffixes.gov.tld
+    module leoncountyfl =
+        let secondLevelDomain = "leoncountyfl"
+        let domain = tld.domain secondLevelDomain
+        module bannerprodssb =
+            let subdomain = "bannerprodssb"
+            let EmployeeSelfService =
+                let https = (UriSchemes.https.host subdomain domain) ..+ 8449
+                https / "EmployeeSelfService"
 module com =
     let tld = PublicSuffixes.com.tld
     module samanage =
@@ -1476,7 +1620,53 @@ module com =
             let subdomain = "leoncountyfl"
             let https = UriSchemes.https.host subdomain domain
 
-edge.irl com.samanage.leoncountyfl.https
+edge.irl gov.leoncountyfl.bannerprodssb.EmployeeSelfService
+let request = Domains.Target.GetTargets()
+
+type ICDPSession with
+    member this.asCdp = this :?> CdpCDPSession
+
+let cdp = edge.puppeteer.CreateCDPSessionAsync().Result.asCdp
+
+open FSharp.Data.JsonExtensions
+#r "nuget: Chrome.DevTools"
+
+
+let targetInfos =
+    match
+        cdp
+            .SendAsync(
+                "Target.getTargets",
+                {|
+                    filter = [| {| exclude = false |} |]
+                |}
+            )
+            .Result
+        |> Option.ofNullable
+    with
+    | Some targets ->
+        match targets.ToString() |> JsonValue.Parse with
+        | JsonValue.Record [| "targetInfos", JsonValue.Array targetInfos |] ->
+            targetInfos
+            |> Array.map (fun targetInfo ->
+                new Chrome.DevTools.Models.TypeTargetInfo(
+                    string targetInfo?targetId,
+                    string targetInfo?``type``,
+                    string targetInfo?title,
+                    string targetInfo?url,
+                    (targetInfo?attached).AsBoolean(),
+                    (targetInfo?canAccessOpener).AsBoolean()
+                )
+
+            )
+let tabs =
+    targetInfos
+    |> Array.filter (fun targetInfo -> targetInfo.Type = "tab")
+    |> Array.distinct
+
+edge.dramaturge
+
+cdp.GetType().Name
 com.samanage.leoncountyfl.https / "incidents" |> edge.irl
 
 pages |> edge.page com.samanage.leoncountyfl.https

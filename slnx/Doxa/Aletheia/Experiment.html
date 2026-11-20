@@ -1,0 +1,78 @@
+<h1>An Experiment in Literate F#</h1>
+<p>This document is simultaneously:</p>
+<ul>
+    <li>An executable F# script.</li>
+    <li>An explanation of the experiment.</li>
+    <li>Source material for a rendered document.</li>
+</ul>
+<h2>Establishing a value</h2>
+<p>We begin by defining a sequence.</p>
+<table class="pre">
+    <tr>
+        <td class="lines">
+            <pre class="fssnip"><span class="l">1: </span>
+</pre>
+        </td>
+        <td class="snippet">
+            <pre class="fssnip highlighted"><code lang="fsharp"><span class="k">let</span> <span data-fsdocs-tip="fs1" data-fsdocs-tip-unique="1" class="id">numbers</span> <span class="o">=</span> <span class="pn">[</span> <span class="n">1..</span><span class="n">10</span> <span class="pn">]</span>
+</code></pre>
+        </td>
+    </tr>
+</table>
+<h2>Transforming the sequence</h2>
+<p>The following expression calculates the sum.</p>
+<table class="pre">
+    <tr>
+        <td class="lines">
+            <pre class="fssnip"><span class="l">1: </span>
+</pre>
+        </td>
+        <td class="snippet">
+            <pre class="fssnip highlighted"><code lang="fsharp"><span class="k">let</span> <span data-fsdocs-tip="fs2" data-fsdocs-tip-unique="2" class="id">total</span> <span class="o">=</span> <span data-fsdocs-tip="fs1" data-fsdocs-tip-unique="3" class="id">numbers</span> <span class="o">|&gt;</span> <span data-fsdocs-tip="fs3" data-fsdocs-tip-unique="4" class="m">List</span><span class="pn">.</span><span data-fsdocs-tip="fs4" data-fsdocs-tip-unique="5" class="id">sum</span>
+</code></pre>
+        </td>
+    </tr>
+</table>
+<p>The result can also be embedded directly in the
+    rendered document, provided evaluation is enabled.</p>
+Warning: Output, it-value and value references require --eval
+<div popover class="fsdocs-tip" id="fs1">val numbers: int list</div>
+<div popover class="fsdocs-tip" id="fs2">val total: int</div>
+<div popover class="fsdocs-tip" id="fs3">Multiple items<br />module List
+
+    from Microsoft.FSharp.Collections<br /><em>&lt;summary&gt;Contains operations for working with values of type
+        &lt;see cref=&quot;T:Microsoft.FSharp.Collections.list`1&quot;
+        /&gt;.&lt;/summary&gt;<br />&lt;namespacedoc&gt;&lt;summary&gt;Operations for collections such as lists, arrays,
+        sets, maps and sequences. See also
+        &lt;a
+        href=&quot;https://learn.microsoft.com/dotnet/fsharp/language-reference/fsharp-collection-types&quot;&gt;F#
+        Collection Types&lt;/a&gt; in the F# Language Guide.
+        &lt;/summary&gt;&lt;/namespacedoc&gt;</em><br /><br />--------------------<br />type List&lt;&#39;T&gt; =
+    | op_Nil
+    | op_ColonColon of Head: &#39;T * Tail: &#39;T list
+    interface IReadOnlyList&lt;&#39;T&gt;
+    interface IReadOnlyCollection&lt;&#39;T&gt;
+    interface IEnumerable
+    interface IEnumerable&lt;&#39;T&gt;
+    member GetReverseIndex: rank: int * offset: int -&gt; int
+    member GetSlice: startIndex: int option * endIndex: int option -&gt; &#39;T list
+    static member Cons: head: &#39;T * tail: &#39;T list -&gt; &#39;T list
+    member Head: &#39;T
+    member IsEmpty: bool
+    member Item: index: int -&gt; &#39;T with get
+    ...<br /><em>&lt;summary&gt;The type of immutable singly-linked lists.&lt;/summary&gt;<br />&lt;remarks&gt;Use the
+        constructors &lt;c&gt;[]&lt;/c&gt; and &lt;c&gt;::&lt;/c&gt; (infix) to create values of this type, or
+        the notation &lt;c&gt;[1;2;3]&lt;/c&gt;. Use the values in the &lt;c&gt;List&lt;/c&gt; module to manipulate
+        values of this type, or pattern match against the values directly.
+        &lt;/remarks&gt;<br />&lt;exclude /&gt;</em></div>
+<div popover class="fsdocs-tip" id="fs4">val sum: list: &#39;T list -&gt; &#39;T (requires member (+) and member
+    Zero)<br /><em>&lt;summary&gt;Returns the sum of the elements in the list.&lt;/summary&gt;<br />&lt;param
+        name=&quot;list&quot;&gt;The input list.&lt;/param&gt;<br />&lt;returns&gt;The resulting
+        sum.&lt;/returns&gt;<br />&lt;example id=&quot;sum-1&quot;&gt;&lt;code lang=&quot;fsharp&quot;&gt;
+        let input = [ 1; 5; 3; 2 ]
+
+        input |&amp;gt; List.sum
+        &lt;/code&gt;
+        Evaluates to &lt;c&gt;11&lt;/c&gt;.
+        &lt;/example&gt;<br />&lt;remarks&gt;This is an O(n) operation, where n is the length of the
+        list.&lt;/remarks&gt;</em></div>

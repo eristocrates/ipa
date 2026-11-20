@@ -6,7 +6,8 @@ nuget BrowserApi
 nuget dotNetRdf
 nuget Dubzer.WhatwgUrl
 nuget Flurl
-
+nuget Spectre.Console
+nuget ShellProgressBar
 nuget FolkerKinzel.MimeTypes
 nuget FSharp.Data
 nuget FSharp.HashCollections
@@ -14,6 +15,10 @@ nuget Validus
 nuget FSharp.ViewEngine
 nuget FSharpLu
 nuget FSharpLu.Json
+nuget ChromeProtocol.Core
+nuget ChromeProtocol.Runtime
+nuget ChromeProtocol.Domains
+nuget ChromeProtocol.Usage
 nuget FSharpLu.Windows
 nuget FSharpLu.Azure
 

@@ -3,7 +3,6 @@ namespace PaketLoadScripts
 #load "Microsoft.AspNetCore.Diagnostics.Abstractions.fsx" 
 #load "Microsoft.AspNetCore.Hosting.Abstractions.fsx" 
 #load "Microsoft.AspNetCore.Http.Extensions.fsx" 
-#load "Microsoft.AspNetCore.WebUtilities.fsx" 
 #load "Microsoft.Extensions.FileProviders.Physical.fsx" 
 #load "Microsoft.Extensions.Logging.Abstractions.fsx" 
 #load "Microsoft.Extensions.Options.fsx" 

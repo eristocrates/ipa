@@ -1,7 +1,10 @@
 #time on
 fsi.PrintLength <- 1
 fsi.ShowDeclarationValues <- false
+
+
 #r "nuget: Newtonsoft.Json, 13.0.0.0"
+
 
 #I @"D:\https\com\github\eristocrates\ipa\dll"
 #I @"D:\https\com\github\eristocrates\ipa\fs\DoxAletheia\src\DoxAletheia.Runtime\bin\Release\net10.0"
@@ -116,6 +119,7 @@ open Esri.ArcGISRuntime
 open FSharp.Interop.Excel
 open Fs.Units
 
+
 open Microsoft.FSharp.Linq.RuntimeHelpers
 open Microsoft.FSharp.Quotations
 open Microsoft.FSharp.Quotations.Patterns
@@ -135,7 +139,6 @@ let Neapolitan_Pizza =
     File.ReadAllText(@"D:\https\com\github\eristocrates\ipa\cook\Neapolitan-Pizza.cook")
     |> CookLangNet.CookLangParser.parse
 *)
-
 type UriSchemes = Iana.RegistryProvider.``Uniform Resource Identifier (URI) Schemes``.``Uniform Resource Identifier (URI) Schemes``
 type PublicSuffixes = PublicSuffixList.PublicSuffixProvider
 type MediaType = Iana.InternetMediaTypeProvider
@@ -1257,7 +1260,6 @@ let oxigraphQuads =
 let saveTask =
     Task.Run(fun () -> store.BulkExtend oxigraphQuads
     )
-
 saveTask.Status
 saveTask.Exception |> printfn "%A"
 

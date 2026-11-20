@@ -3,6 +3,7 @@ source https://api.nuget.org/v3/index.json
 generate_load_scripts: true
 framework: net10.0
 
+nuget Elastic.Clients.Elasticsearch
 nuget Aardvark.Base 
 nuget Aardvark.Base.Essentials
 nuget Aardvark.Base.FSharp
@@ -22,6 +23,7 @@ nuget AngleSharp.Wasm
 nuget AngleSharp.Xml
 nuget AngleSharp.XPath
 nuget Argolis.Nancy
+nuget Microsoft.Data.SqlClient.SNI
 nuget Argu
 nuget AssetCloudPublicAPI 
 nuget AW.Identifiers
@@ -31,7 +33,6 @@ nuget BrightstarDB
 nuget BrowserApi = 0.1.0-preview.9
 nuget ByteDev.ResourceIdentifier
 nuget ByteSize
-nuget Microsoft.Data.SqlClient = 7.0.0.0
 nuget Cambia.UriExtensions
 nuget canopy
 nuget CaseConverter
@@ -79,6 +80,8 @@ nuget Esri.ArcGISRuntime = 300.0.0
 nuget Eto.Parse
 nuget ExcelFinancialFunctions
 nuget ExcelProvider
+nuget ExCSS 
+nuget ExposedObject 
 nuget Eyu.Core
 nuget Eyu.Formbase
 nuget Eyu.Rdf
@@ -120,12 +123,13 @@ nuget FShade.SpirV
 nuget FSharp.Azure.StorageTypeProvider
 nuget FSharp.Collections.Immutable
 nuget FSharp.Collections.ParallelSeq
-nuget FSharp.Compiler.Service = 43.11.302
+nuget FSharp.Compiler.Service = 43.13.404
 nuget FSharp.Configuration
 nuget FSharp.Control.AsyncSeq 
 nuget FSharp.Control.Reactive 
 nuget FSharp.Control.Websockets
 nuget FSharp.Control.Websockets.TPL
+nuget FSharp.Core = 10.1.404
 nuget FSharp.Core.Fluent
 nuget FSharp.Data
 nuget FSharp.Data.Adaptive
@@ -232,6 +236,7 @@ nuget Json.More.Net
 nuget JsonCons.JmesPath
 nuget JsonCons.JsonPath
 nuget JsonCons.Utilities
+nuget JsonDiffPatch.Net
 nuget JsonDSL 
 nuget JsonE.Net
 nuget JsonLogic
@@ -263,11 +268,6 @@ nuget ktsu.Keybinding.Core
 nuget ktsu.NJsonSchemaJsonConverter
 nuget ktsu.Schema
 nuget ktsu.Semantics.Color
-nuget ktsu.Semantics.Paths
-nuget ktsu.Semantics.Strings
-nuget ktsu.Semantics.Strings.Identifiers
-nuget ktsu.TextFilter
-nuget ktsu.ThemeProvider
 nuget Kumo 
 nuget Lambda2Js = 3.1.4
 nuget LevelUp.Strategos
@@ -275,7 +275,6 @@ nuget LevelUp.Strategos.Ontology
 nuget LevelUp.Strategos.Ontology.Generators
 nuget libphonenumber-csharp
 nuget LicenseToCIL
-nuget LightningDB 
 nuget LiteDB
 nuget LiteDB.Async 
 nuget LiteDb.Extensions.Caching
@@ -322,6 +321,7 @@ nuget Lumoin.Veritas.Sparql
 nuget Lumoin.Veritas.Turtle
 nuget Lumoin.Veritas.Xml
 nuget MailMerge
+nuget ManagedObjectSize 
 nuget MathNet.Numerics >= 6.0.0-beta1 
 nuget MathNet.Numerics.FSharp >= 6.0.0-beta1
 nuget MathNet.Symbolics
@@ -385,6 +385,7 @@ nuget Microsoft.AspNetCore.Mvc.Core
 nuget Microsoft.AspNetCore.Mvc.NewtonsoftJson
 nuget Microsoft.AspNetCore.WebUtilities
 nuget Microsoft.Data.Edm
+nuget Microsoft.Data.SqlClient = 7.0.3
 nuget Microsoft.Extensions.Logging.Abstractions
 nuget Microsoft.Graph
 nuget Microsoft.OpenApi
@@ -393,8 +394,12 @@ nuget Microsoft.Playwright
 nuget Microsoft.SqlServer.ConnectionInfo 
 nuget Microsoft.SqlServer.DacFx = 162.5.57
 nuget Microsoft.SqlServer.Management.SqlParser
+nuget Microsoft.SqlServer.Server
 nuget Microsoft.SqlServer.SqlManagementObjects
+nuget Microsoft.SqlServer.SqlManagementObjects.SSMS
+nuget Microsoft.SqlServer.TransactSql.ScriptDom
 nuget Microsoft.SqlServer.TransactSql.ScriptDom >= 180.102.0
+nuget Microsoft.SqlServer.Types
 nuget Microsoft.Xml.SgmlReader
 nuget Mime-Detective
 nuget Mime-Detective.Definitions.Exhaustive
@@ -413,19 +418,24 @@ nuget NetworkingPrimitivesCore
 nuget NetworkInspector.Values
 nuget Newtonsoft.Json >= 13.0.0
 nuget NJsonSchema
+nuget SaxonCS-HE
 nuget NLanguageTag
 nuget NodaTime
 nuget NRules 
 nuget NuGet.CatalogReader
 nuget NuGet.Protocol
 nuget NUnit.Framework
+nuget ObjectDelta 
 nuget ObjectLayoutInspector
+nuget ObjectLayoutInspector 
+nuget ObjectPath
 nuget OBO.NET
 nuget OBO.NET.CodeGeneration
 nuget OData.QueryBuilder
 nuget Ontology.NET
 nuget Ontology.NET.Extensions
 nuget OpenAI
+nuget OpenSearch.Client
 nuget Orleankka
 nuget Orleankka.Client
 nuget Orleankka.Fsharp
@@ -438,6 +448,10 @@ nuget PaGetto.Protocol
 nuget ParquetSharp
 nuget ParquetSharp.DataFrame
 nuget PdfPig
+nuget PdfSharp
+nuget PDFsharp-MigraDoc
+nuget PdfSharp.MigraDoc.Standard.DocumentObjectModel
+nuget PdfSharpCore
 nuget PdfSharpDslCore 
 nuget PeregrineValueTypes
 nuget Phoenixml.Platform.Editor.Xml 0.1.0
@@ -448,12 +462,24 @@ nuget PolyglotSSSOM
 nuget PosInformatique.Foundations.EmailAddresses
 nuget PuppeteerExtraSharp
 nuget PuppeteerSharp
+nuget Bosak.XPath.Core
+nuget Bosak.XPath.Api
+nuget Bosak.XPath.Providers
+nuget Bosak.XPath.Parser
+nuget Bosak.XPath.Standard
+nuget Bosak.XPath.Compiler
+nuget Bosak.XPath.Runtime
+nuget Bosak.XQuery
+nuget Bosak.Xslt
+
+nuget Bosak.XPath.Providers.Database
 nuget PuppeteerSharp.Contrib.Extensions
 nuget PuppeteerSharp.Dom = 5.0.43
 nuget Qsi 
 nuget Qsi.SqlServer 
 nuget QuikGraph
 nuget QuikGraph.Data
+nuget Xsl3 
 nuget QuikGraph.Graphviz
 nuget QuikGraph.MSAGL
 nuget QuikGraph.Petri
@@ -491,7 +517,9 @@ nuget SqlSharp
 nuget Stardust.Paradox.Data.Linq 
 nuget StringToExpression 
 nuget Suave
+nuget Svg.Skia
 nuget System.DirectoryServices.AccountManagement >= 10.0.11
+nuget System.DirectoryServices >= 10.0.11
 nuget System.DirectoryServices.Protocols >= 10.0.11
 nuget System.ServiceModel.Http = 8.1.2
 nuget System.ServiceModel.Primitives = 8.1.2
@@ -508,6 +536,7 @@ nuget TokensRegexProvider
 nuget TruePath >= 1.12.0
 nuget TruePath.SystemIo >= 1.12.0
 nuget TypeEquality
+nuget TypeMerger 
 nuget TypeShape
 nuget Uncapsulator
 nuget UnifiedConfig
@@ -574,4 +603,5 @@ nuget XPlot.Plotly
 nuget XSDLib
 nuget Yaml2JsonNode
 nuget YamlDotNet
+nuget YamlDotNet 
 nuget Yog.FSharp

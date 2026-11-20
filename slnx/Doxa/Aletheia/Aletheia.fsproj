@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+    </PropertyGroup>
+	<ItemGroup>
+		<None Include="paket.*"></None>
+		<None Include="*.fsx"></None>
+		<None Include="docs"></None>
+    </ItemGroup>
+	<ItemGroup>
+		<Compile Include="Clipboard.fs"></Compile>		
+		<Compile Include="Markdown.fs"></Compile>		
+        <Compile Include="Aletheia.fs"></Compile>
+    </ItemGroup>
+	<ItemGroup>
+		<PackageReference Update="FSharp.Core" Version="10.1.201" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Update="FSharp.Core" Version="10.1.201" />
+		<PackageReference Include="FSharp.Formatting" Version="22.0.0" />
+		<PackageReference Include="FSharp.Formatting.Literate" Version="22.0.0" />
+		<PackageReference Include="Ionide.ProjInfo" Version="0.76.0" />
+		<PackageReference Include="Markdig" Version="1.6.0" />
+		<PackageReference Include="NLanguageTag" Version="4.1.2" />
+		<PackageReference Include="Spectre.Console" Version="0.57.2" />
+		<PackageReference Include="TDesu.FSharp" Version="3.0.1" />
+		<PackageReference Include="TextCopy" Version="6.2.1" />
+	</ItemGroup>
+	
+
+</Project>
