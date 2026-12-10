@@ -1,3 +1,4 @@
+
 // For more information see https://aka.ms/fsharp-console-apps
 
 open System.Buffers.Binary
@@ -39,10 +40,11 @@ open Microsoft.FSharp.Reflection
 open Humanizer
 open Antlr4.Runtime
 open Antlr4.Runtime.Misc
+open GCore.Antlr.Grammers.Iri
+
 open Apache.Arrow
 open Apache.Arrow.Types
 open Blake3
-open GCore.Antlr.Grammers.Iri
 open LitXml
 open Nerdbank.MessagePack
 open ParquetSharp
@@ -133,14 +135,12 @@ module TrackedTask =
         finally
             progress.StopTask()
 
-let ruleProvider = new RuleProviders.SimpleHttpRuleProvider()
+type DomainParser with 
+    static member RuleProvider = 
+        let ruleProvider = new RuleProviders.SimpleHttpRuleProvider()
+        ruleProvider.BuildAsync().GetAwaiter().GetResult() |> ignore
+        ruleProvider
 
-ruleProvider.BuildAsync().GetAwaiter().GetResult()
-
-let domainParser: Nager.PublicSuffix.IDomainParser =
-    Nager.PublicSuffix.DomainParser(ruleProvider)
-
-let print (line: string) = Console.WriteLine line
 
 module Unsafe =
 

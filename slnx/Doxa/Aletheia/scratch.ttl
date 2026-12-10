@@ -1,0 +1,5 @@
+@prefix dbug: <https://eristocrates.dev/ontology/dbug/>.
+@base <https://rdfsharp.codeplex.com/>.
+
+_:2d5943e3be964b33969dbe751352e8d9 dbug:knows dbug:Alice. 
+dbug:Alice dbug:knows dbug:Bob. 

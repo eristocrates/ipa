@@ -1,0 +1,1266 @@
+#load "repl.fsx"
+
+
+
+
+open Doxa.Aletheia
+open Authoring.Markdown
+open Authoring.Literate
+open Extensions.Text
+open Extensions.Ast
+open Extensions.Xml
+
+open System
+open System.Collections
+open System.IO
+open System.Linq
+open System.Runtime
+open System.Runtime.CompilerServices
+open System.Runtime.InteropServices
+open System.Text
+open System.Threading.Tasks
+open System.Xml
+
+
+open Fabulous.AST
+open Fantomas.Core
+open Fantomas.Core.SyntaxOak
+open FSharp.Compiler.CodeAnalysis
+open FSharp.Compiler.Symbols
+open FSharp.Compiler.Syntax
+open FSharp.Compiler.SyntaxTrivia
+open FSharp.Compiler.Text
+open FSharp.Compiler.Xml
+open FSharp.Formatting.CodeFormat
+open FSharp.Formatting.Literate
+open FSharp.Formatting.Literate.Evaluation
+open FSharp.Formatting.Markdown
+open Humanizer
+open Ionide.ProjInfo
+open LitXml
+open Mono.Reflection
+
+
+
+
+
+type FsprojSource =
+    {
+        fsprojFile : FileInfo
+    }
+let fsprojSource = {
+    fsprojFile = FileInfo( @"D:\https\com\github\eristocrates\ipa\slnx\Doxa\Aletheia\Aletheia.fsproj" )
+}
+// Configure MSBuild to use the same SDK as FSI.
+module Init =
+    let sdkDirectory =  DirectoryInfo(@"C:\Program Files\dotnet\sdk\10.0.201")
+    let dotnetExecutable =  FileInfo(@"C:\Program Files\dotnet\dotnet.exe")
+    let setup() = Init.setupForSdkVersion sdkDirectory dotnetExecutable
+Init.setup()
+
+let toolsPath =
+    Types.ToolsPath(
+        Path.Combine(Init.sdkDirectory.FullName, "MSBuild.dll")
+    )
+
+let loader: IWorkspaceLoader =
+    WorkspaceLoader.Create(toolsPath, [])
+(*
+let fsprojOptions =
+    loader.LoadProjects([fsprojSource.fsprojFile.FullName])
+    |> Seq.exactlyOne
+*)
+
+
+
+type FsxCompilationProject =
+    {
+        projectOptions : FSharpProjectOptions
+        diagnosticsList : list<FSharp.Compiler.Diagnostics.FSharpDiagnostic>
+    }
+
+
+type FSharpSource =
+    {
+        fsFile : FileInfo
+        fsprojOptions : Types.ProjectOptions
+    }
+
+module FSharpSource =
+    let TypeChecker = FSharpChecker.Create(keepAssemblyContents = true)
+
+type FSharpScript =
+    {
+        sourceText :  ISourceText
+        compilerProjectOptions : FSharpProjectOptions
+        compilerProjectDiagnostics : list<FSharp.Compiler.Diagnostics.FSharpDiagnostic>
+        parseFileResults : FSharpParseFileResults
+        checkFileResults : FSharpCheckFileResults
+        oak : Oak
+    }
+    static member ofCurrentFile() =
+
+        let filePath = Path.Combine(__SOURCE_DIRECTORY__, __SOURCE_FILE__)
+        let fileText = File.ReadAllText filePath
+        let sourceText = SourceText.ofString fileText
+        let projectOptions, projectDiagnostics =
+            FSharpSource.TypeChecker.GetProjectOptionsFromScript(
+                filePath,
+                sourceText,
+                assumeDotNetFramework = false,
+                useSdkRefs = true,
+                otherFlags = [|
+                    "--compilertool:C:/Users/CollierB/.dotnet/tools/.store/depman-fsproj/0.2.11/depman-fsproj/0.2.11/tools/net9.0/any"
+                |]
+            )
+            |> Async.RunSynchronously
+        let parseResults, (FSharpCheckFileAnswer.Succeeded checkResults) = FSharpSource.TypeChecker.ParseAndCheckFileInProject( filePath, 0, sourceText, projectOptions ) |> Async.RunSynchronously
+        let oak, _ = CodeFormatter.ParseOakAsync(false, fileText) |> Async.RunSynchronously |> Array.exactlyOne
+
+        {
+            sourceText = sourceText
+            compilerProjectOptions = projectOptions
+            compilerProjectDiagnostics = projectDiagnostics
+            parseFileResults = parseResults
+            checkFileResults = checkResults
+            oak = oak
+        }
+
+
+type FSharpScript with
+    member this.symbolUses = this.checkFileResults.GetAllUsesOfAllSymbolsInFile()
+
+type Node with
+    member this.DescendantsAndSelf =
+        seq {
+            yield this
+
+            for child in this.Children do
+                yield! child.DescendantsAndSelf
+        }
+        |> Seq.distinct
+    member this.hasXmlDocProperty = (this.GetType().GetProperty("XmlDoc") |> Option.ofObj).IsSome
+
+[<RequireQualifiedAccess>]
+type PragmaticContext =
+    | Use
+    | Attribute
+    | ComputationExpression
+    | Definition
+    | DispatchSlotImplementation
+    | OpenStatement
+    | Pattern
+    | UseInType
+    | Unknown
+
+    static member ofSymbolUse(symbolUse:FSharpSymbolUse) = 
+                    match symbolUse with
+                    | _ when symbolUse.IsFromAttribute -> PragmaticContext.Attribute
+                    | _ when symbolUse.IsFromComputationExpression -> PragmaticContext.ComputationExpression
+                    | _ when symbolUse.IsFromDefinition -> PragmaticContext.Definition
+                    | _ when symbolUse.IsFromDispatchSlotImplementation -> PragmaticContext.DispatchSlotImplementation
+                    | _ when symbolUse.IsFromOpenStatement -> PragmaticContext.OpenStatement
+                    | _ when symbolUse.IsFromPattern -> PragmaticContext.Pattern
+                    | _ when symbolUse.IsFromType -> PragmaticContext.UseInType
+                    | _ when symbolUse.IsFromUse -> PragmaticContext.Use
+                    | _ -> PragmaticContext.Unknown
+[<RequireQualifiedAccess>]
+type SemanticReferent =
+
+    // Namespaces and modules
+    | Namespace
+    | Module
+
+    // Type declarations
+    | Class
+    | Struct
+    | Interface
+    | Record
+    | Union
+    | Enum
+    | Delegate
+    | Exception
+    | TypeAbbreviation
+    | Measure
+    | OtherEntity
+
+    // Discriminated union cases
+    | UnionCase
+
+    // Fields
+    | Field
+    | RecordField
+    | AnonymousRecordField
+    | UnionCaseField
+    | EnumCase
+
+    // Constructors
+    | Constructor
+    | ImplicitConstructor
+
+    // Members
+    | Member
+    | Method
+    | Property
+    | Event
+    | ExtensionMethod
+    | ExtensionProperty
+
+    // Functions and values
+    | Function
+    | Value
+    | ActivePattern
+    | OtherMember
+
+    // Parameters
+    | Parameter
+    | GenericParameter
+    | StaticallyResolvedTypeParameter
+    | MeasureParameter
+    | StaticParameter
+
+    // Generic constraints
+    | GenericMemberConstraint
+
+    // Active pattern cases
+    | ActivePatternCase
+
+    // Unrecognized compiler symbols
+    | Other
+
+    static member ofSymbol (symbol: FSharpSymbol)  =
+        match symbol with
+        | :? FSharpEntity as entity when  entity.IsNamespace -> SemanticReferent.Namespace
+        | :? FSharpEntity as entity when  entity.IsFSharpModule -> SemanticReferent.Module
+        | :? FSharpEntity as entity when  entity.IsFSharpExceptionDeclaration -> SemanticReferent.Exception
+        | :? FSharpEntity as entity when  entity.IsMeasure -> SemanticReferent.Measure
+        | :? FSharpEntity as entity when  entity.IsFSharpAbbreviation -> SemanticReferent.TypeAbbreviation
+        | :? FSharpEntity as entity when  entity.IsFSharpRecord -> SemanticReferent.Record
+        | :? FSharpEntity as entity when  entity.IsFSharpUnion -> SemanticReferent.Union
+        | :? FSharpEntity as entity when  entity.IsEnum -> SemanticReferent.Enum
+        | :? FSharpEntity as entity when  entity.IsDelegate -> SemanticReferent.Delegate
+        | :? FSharpEntity as entity when  entity.IsInterface -> SemanticReferent.Interface
+        | :? FSharpEntity as entity when  entity.IsValueType -> SemanticReferent.Struct
+        | :? FSharpEntity as entity when  entity.IsClass -> SemanticReferent.Class
+        | :? FSharpEntity as entity -> SemanticReferent.OtherEntity
+
+        | :? FSharpUnionCase as unionCase -> SemanticReferent.UnionCase
+
+        | :? FSharpField as field when field.IsAnonRecordField -> SemanticReferent.AnonymousRecordField
+        | :? FSharpField as field when field.IsUnionCaseField -> SemanticReferent.UnionCaseField
+        | :? FSharpField as field when field.DeclaringEntity |> Option.exists (fun entity -> entity.IsEnum) -> SemanticReferent.EnumCase
+        | :? FSharpField as field when field.DeclaringEntity |> Option.exists (fun entity -> entity.IsFSharpRecord) -> SemanticReferent.RecordField
+        | :? FSharpField as field -> SemanticReferent.Field
+
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsImplicitConstructor -> SemanticReferent.ImplicitConstructor
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsConstructor -> SemanticReferent.Constructor
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsEvent -> SemanticReferent.Event
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsExtensionMember && memberOrFunctionOrValue.IsProperty -> SemanticReferent.ExtensionProperty
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsExtensionMember && memberOrFunctionOrValue.IsMethod -> SemanticReferent.ExtensionMethod
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsProperty -> SemanticReferent.Property
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsMethod -> SemanticReferent.Method
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsActivePattern -> SemanticReferent.ActivePattern
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsFunction -> SemanticReferent.Function
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsValue -> SemanticReferent.Value
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue when memberOrFunctionOrValue.IsMember -> SemanticReferent.Member
+        | :? FSharpMemberOrFunctionOrValue as memberOrFunctionOrValue -> SemanticReferent.OtherMember
+
+        | :? FSharpParameter as parameter -> SemanticReferent.Parameter
+
+        | :? FSharpGenericParameter as parameter when parameter.IsMeasure -> SemanticReferent.MeasureParameter
+        | :? FSharpGenericParameter as parameter when parameter.IsSolveAtCompileTime -> SemanticReferent.StaticallyResolvedTypeParameter
+        | :? FSharpGenericParameter as parameter -> SemanticReferent.GenericParameter
+
+        | :? FSharpStaticParameter as parameter -> SemanticReferent.StaticParameter
+
+        | :? FSharpGenericParameterMemberConstraint as constraint' -> SemanticReferent.GenericMemberConstraint 
+
+        | :? FSharpActivePatternCase as activePatternCase -> SemanticReferent.ActivePatternCase
+
+        | symbol -> SemanticReferent.Other
+
+[<RequireQualifiedAccess>]
+type SyntacticRole = 
+    | AsSelfIdentifier
+    | AttributeList
+    | Attribute
+    | BindingList
+    | Binding
+    | BindingReturnInfo
+    | ConstantMeasure
+    | EnumCase
+    | ExceptionDefn
+    | ExprAnonStructRecord
+    | ExprApp
+    | ExprAppSingleParenArg
+    | ExprAppWithLambda
+    | ExprArrayOrList
+    | ExprBeginEnd
+    | ExprCompExprBody
+    | ExprComputation
+    | ExprConstant
+    | ExprDotIndexedSet
+    | ExprDotNamedIndexedPropertySet
+    | ExprDynamicChainItem
+    | ExprDynamicChain
+    | ExprDynamic
+    | ExprForEach
+    | ExprFor
+    | ExprIfThenElif
+    | ExprIfThenElse
+    | ExprIfThen
+    | ExprIndexFromEnd
+    | ExprIndexRange
+    | ExprIndexWithoutDot
+    | ExprInfixApp
+    | ExprInheritRecord
+    | ExprInterpolatedStringExpr
+    | ExprJoinIn
+    | ExprLambda
+    | ExprLazy
+    | ExprLibraryOnlyStaticOptimization
+    | ExprLongIdentSet
+    | ExprMatchLambda
+    | ExprMatch
+    | ExprNamedComputation
+    | ExprNamedIndexedPropertySet
+    | ExprNew
+    | ExprObjExpr
+    | ExprOptVar
+    | ExprParenFunctionNameWithStar
+    | ExprParenLambda
+    | ExprParen
+    | ExprPrefixApp
+    | ExprQuote
+    | ExprRecordBase
+    | ExprRecord
+    | ExprSameInfixApps
+    | ExprSet
+    | ExprSingle
+    | ExprSpread
+    | ExprStructTuple
+    | ExprTraitCall
+    | ExprTripleNumberIndexRange
+    | ExprTryFinally
+    | ExprTryWith
+    | ExprTryWithSingleClause
+    | ExprTuple
+    | ExprTypeApp
+    | ExprTyped
+    | ExprWhile
+    | ExternBinding
+    | ExternBindingPattern
+    | Field
+    | FillExpr
+    | HashDirectiveList
+    | IdentList
+    | ImplicitConstructor
+    | InheritConstructorOther
+    | InheritConstructorParen
+    | InheritConstructorTypeOnly
+    | InheritConstructorUnit
+    | InterfaceImpl
+    | MatchClause
+    | MeasureDivide
+    | MeasureOperator
+    | MeasureParen
+    | MeasurePower
+    | MeasureSequence
+    | MemberDefnAbstractSlot
+    | MemberDefnAutoProperty
+    | MemberDefnExplicitCtor
+    | MemberDefnInherit
+    | MemberDefnInterface
+    | MemberDefnPropertyGetSet
+    | MemberDefnSigMember
+    | ModuleAbbrev
+    | ModuleDeclAttributes
+    | ModuleOrNamespaceHeader
+    | ModuleOrNamespace
+    | MultipleAttributeList
+    | MultipleTexts
+    | NamePatPair
+    | NegateRational
+    | NestedModule
+    | OpenList
+    | OpenModuleOrNamespace
+    | OpenTarget
+    | ParsedHashDirective
+    | PatAnds
+    | PatArrayOrList
+    | PatIsInst
+    | PatLongIdent
+    | PatNamePatPairs
+    | PatNamed
+    | PatNamedParenStarIdent
+    | PatParameter
+    | PatParen
+    | PatRecord
+    | PatStructTuple
+    | PatTuple
+    | PropertyGetSetBinding
+    | Rational
+    | RecordField
+    | SingleText
+    | StaticOptimizationConstraintWhenTyparTyconEqualsTycon
+    | String
+    | TyparDecl
+    | TyparDeclsPostfixList
+    | TyparDeclsPrefixList
+    | TypeAnonRecord
+    | TypeAppPostFix
+    | TypeAppPrefix
+    | TypeArray
+    | TypeConstraintDefaultsToType
+    | TypeConstraintEnumOrDelegate
+    | TypeConstraintSingle
+    | TypeConstraintSubtypeOfType
+    | TypeConstraintSupportsMember
+    | TypeDefnAbbrev
+    | TypeDefnAugmentation
+    | TypeDefnDelegate
+    | TypeDefnEnum
+    | TypeDefnExplicitBody
+    | TypeDefnExplicit
+    | TypeDefnRecord
+    | TypeDefnRegular
+    | TypeDefnUnion
+    | TypeFuns
+    | TypeHashConstraint
+    | TypeIntersection
+    | TypeLongIdentApp
+    | TypeMeasurePower
+    | TypeName
+    | TypeOr
+    | TypeParen
+    | TypeSignatureParameter
+    | TypeSpread
+    | TypeStaticConstantExpr
+    | TypeStaticConstantNamed
+    | TypeStructTuple
+    | TypeTuple
+    | TypeWithGlobalConstraints
+    | UnionCase
+    | Unit
+    | UnitOfMeasure
+    | Val
+    | XmlDoc
+    | Unknown
+    static member ofNode (node:SyntaxOak.Node) = 
+        match node with 
+        | :? AsSelfIdentifierNode as oakNode ->   AsSelfIdentifier
+        | :? AttributeListNode as oakNode ->   AttributeList
+        | :? AttributeNode as oakNode ->   Attribute
+        | :? BindingListNode as oakNode ->   BindingList
+        | :? BindingNode as oakNode ->   Binding
+        | :? BindingReturnInfoNode as oakNode ->   BindingReturnInfo
+        | :? ConstantMeasureNode as oakNode ->   ConstantMeasure
+        | :? EnumCaseNode as oakNode ->   EnumCase
+        | :? ExceptionDefnNode as oakNode ->   ExceptionDefn
+        | :? ExprAnonStructRecordNode as oakNode ->   ExprAnonStructRecord
+        | :? ExprAppNode as oakNode ->   ExprApp
+        | :? ExprAppSingleParenArgNode as oakNode ->   ExprAppSingleParenArg
+        | :? ExprAppWithLambdaNode as oakNode ->   ExprAppWithLambda
+        | :? ExprArrayOrListNode as oakNode ->   ExprArrayOrList
+        | :? ExprBeginEndNode as oakNode ->   ExprBeginEnd
+        | :? ExprCompExprBodyNode as oakNode ->   ExprCompExprBody
+        | :? ExprComputationNode as oakNode ->   ExprComputation
+        | :? ExprConstantNode as oakNode ->   ExprConstant
+        | :? ExprDotIndexedSetNode as oakNode ->   ExprDotIndexedSet
+        | :? ExprDotNamedIndexedPropertySetNode as oakNode ->   ExprDotNamedIndexedPropertySet
+        | :? ExprDynamicChainItemNode as oakNode ->   ExprDynamicChainItem
+        | :? ExprDynamicChainNode as oakNode ->   ExprDynamicChain
+        | :? ExprDynamicNode as oakNode ->   ExprDynamic
+        | :? ExprForEachNode as oakNode ->   ExprForEach
+        | :? ExprForNode as oakNode ->   ExprFor
+        | :? ExprIfThenElifNode as oakNode ->   ExprIfThenElif
+        | :? ExprIfThenElseNode as oakNode ->   ExprIfThenElse
+        | :? ExprIfThenNode as oakNode ->   ExprIfThen
+        | :? ExprIndexFromEndNode as oakNode ->   ExprIndexFromEnd
+        | :? ExprIndexRangeNode as oakNode ->   ExprIndexRange
+        | :? ExprIndexWithoutDotNode as oakNode ->   ExprIndexWithoutDot
+        | :? ExprInfixAppNode as oakNode ->   ExprInfixApp
+        | :? ExprInheritRecordNode as oakNode ->   ExprInheritRecord
+        | :? ExprInterpolatedStringExprNode as oakNode ->   ExprInterpolatedStringExpr
+        | :? ExprJoinInNode as oakNode ->   ExprJoinIn
+        | :? ExprLambdaNode as oakNode ->   ExprLambda
+        | :? ExprLazyNode as oakNode ->   ExprLazy
+        | :? ExprLibraryOnlyStaticOptimizationNode as oakNode ->   ExprLibraryOnlyStaticOptimization
+        | :? ExprLongIdentSetNode as oakNode ->   ExprLongIdentSet
+        | :? ExprMatchLambdaNode as oakNode ->   ExprMatchLambda
+        | :? ExprMatchNode as oakNode ->   ExprMatch
+        | :? ExprNamedComputationNode as oakNode ->   ExprNamedComputation
+        | :? ExprNamedIndexedPropertySetNode as oakNode ->   ExprNamedIndexedPropertySet
+        | :? ExprNewNode as oakNode ->   ExprNew
+        | :? ExprObjExprNode as oakNode ->   ExprObjExpr
+        | :? ExprOptVarNode as oakNode ->   ExprOptVar
+        | :? ExprParenFunctionNameWithStarNode as oakNode ->   ExprParenFunctionNameWithStar
+        | :? ExprParenLambdaNode as oakNode ->   ExprParenLambda
+        | :? ExprParenNode as oakNode ->   ExprParen
+        | :? ExprPrefixAppNode as oakNode ->   ExprPrefixApp
+        | :? ExprQuoteNode as oakNode ->   ExprQuote
+        | :? ExprRecordNode as oakNode ->   ExprRecord
+        | :? ExprSameInfixAppsNode as oakNode ->   ExprSameInfixApps
+        | :? ExprSetNode as oakNode ->   ExprSet
+        | :? ExprSingleNode as oakNode ->   ExprSingle
+        | :? ExprSpreadNode as oakNode ->   ExprSpread
+        | :? ExprStructTupleNode as oakNode ->   ExprStructTuple
+        | :? ExprTraitCallNode as oakNode ->   ExprTraitCall
+        | :? ExprTripleNumberIndexRangeNode as oakNode ->   ExprTripleNumberIndexRange
+        | :? ExprTryFinallyNode as oakNode ->   ExprTryFinally
+        | :? ExprTryWithNode as oakNode ->   ExprTryWith
+        | :? ExprTryWithSingleClauseNode as oakNode ->   ExprTryWithSingleClause
+        | :? ExprTupleNode as oakNode ->   ExprTuple
+        | :? ExprTypeAppNode as oakNode ->   ExprTypeApp
+        | :? ExprTypedNode as oakNode ->   ExprTyped
+        | :? ExprWhileNode as oakNode ->   ExprWhile
+        | :? ExternBindingNode as oakNode ->   ExternBinding
+        | :? ExternBindingPatternNode as oakNode ->   ExternBindingPattern
+        | :? FieldNode as oakNode ->   Field
+        | :? FillExprNode as oakNode ->   FillExpr
+        | :? HashDirectiveListNode as oakNode ->   HashDirectiveList
+        | :? IdentListNode as oakNode ->   IdentList
+        | :? ImplicitConstructorNode as oakNode ->   ImplicitConstructor
+        | :? InheritConstructorOtherNode as oakNode ->   InheritConstructorOther
+        | :? InheritConstructorParenNode as oakNode ->   InheritConstructorParen
+        | :? InheritConstructorTypeOnlyNode as oakNode ->   InheritConstructorTypeOnly
+        | :? InheritConstructorUnitNode as oakNode ->   InheritConstructorUnit
+        | :? InterfaceImplNode as oakNode ->   InterfaceImpl
+        | :? MatchClauseNode as oakNode ->   MatchClause
+        | :? MeasureDivideNode as oakNode ->   MeasureDivide
+        | :? MeasureOperatorNode as oakNode ->   MeasureOperator
+        | :? MeasureParenNode as oakNode ->   MeasureParen
+        | :? MeasurePowerNode as oakNode ->   MeasurePower
+        | :? MeasureSequenceNode as oakNode ->   MeasureSequence
+        | :? MemberDefnAbstractSlotNode as oakNode ->   MemberDefnAbstractSlot
+        | :? MemberDefnAutoPropertyNode as oakNode ->   MemberDefnAutoProperty
+        | :? MemberDefnExplicitCtorNode as oakNode ->   MemberDefnExplicitCtor
+        | :? MemberDefnInheritNode as oakNode ->   MemberDefnInherit
+        | :? MemberDefnInterfaceNode as oakNode ->   MemberDefnInterface
+        | :? MemberDefnPropertyGetSetNode as oakNode ->   MemberDefnPropertyGetSet
+        | :? MemberDefnSigMemberNode as oakNode ->   MemberDefnSigMember
+        | :? ModuleAbbrevNode as oakNode ->   ModuleAbbrev
+        | :? ModuleDeclAttributesNode as oakNode ->   ModuleDeclAttributes
+        | :? ModuleOrNamespaceHeaderNode as oakNode ->   ModuleOrNamespaceHeader
+        | :? ModuleOrNamespaceNode as oakNode ->   ModuleOrNamespace
+        | :? MultipleAttributeListNode as oakNode ->   MultipleAttributeList
+        | :? MultipleTextsNode as oakNode ->   MultipleTexts
+        | :? NamePatPairNode as oakNode ->   NamePatPair
+        | :? NegateRationalNode as oakNode ->   NegateRational
+        | :? NestedModuleNode as oakNode ->   NestedModule
+        | :? OpenListNode as oakNode ->   OpenList
+        | :? OpenModuleOrNamespaceNode as oakNode ->   OpenModuleOrNamespace
+        | :? OpenTargetNode as oakNode ->   OpenTarget
+        | :? ParsedHashDirectiveNode as oakNode ->   ParsedHashDirective
+        | :? PatAndsNode as oakNode ->   PatAnds
+        | :? PatArrayOrListNode as oakNode ->   PatArrayOrList
+        | :? PatIsInstNode as oakNode ->   PatIsInst
+        | :? PatLongIdentNode as oakNode ->   PatLongIdent
+        | :? PatNamePatPairsNode as oakNode ->   PatNamePatPairs
+        | :? PatNamedNode as oakNode ->   PatNamed
+        | :? PatNamedParenStarIdentNode as oakNode ->   PatNamedParenStarIdent
+        | :? PatParameterNode as oakNode ->   PatParameter
+        | :? PatParenNode as oakNode ->   PatParen
+        | :? PatRecordNode as oakNode ->   PatRecord
+        | :? PatStructTupleNode as oakNode ->   PatStructTuple
+        | :? PatTupleNode as oakNode ->   PatTuple
+        | :? PropertyGetSetBindingNode as oakNode ->   PropertyGetSetBinding
+        | :? RationalNode as oakNode ->   Rational
+        | :? RecordFieldNode as oakNode ->   RecordField
+        | :? SingleTextNode as oakNode ->   SingleText
+        | :? StaticOptimizationConstraintWhenTyparTyconEqualsTyconNode as oakNode ->   StaticOptimizationConstraintWhenTyparTyconEqualsTycon
+        | :? StringNode as oakNode ->   String
+        | :? TyparDeclNode as oakNode ->   TyparDecl
+        | :? TyparDeclsPostfixListNode as oakNode ->   TyparDeclsPostfixList
+        | :? TyparDeclsPrefixListNode as oakNode ->   TyparDeclsPrefixList
+        | :? TypeAnonRecordNode as oakNode ->   TypeAnonRecord
+        | :? TypeAppPostFixNode as oakNode ->   TypeAppPostFix
+        | :? TypeAppPrefixNode as oakNode ->   TypeAppPrefix
+        | :? TypeArrayNode as oakNode ->   TypeArray
+        | :? TypeConstraintDefaultsToTypeNode as oakNode ->   TypeConstraintDefaultsToType
+        | :? TypeConstraintEnumOrDelegateNode as oakNode ->   TypeConstraintEnumOrDelegate
+        | :? TypeConstraintSingleNode as oakNode ->   TypeConstraintSingle
+        | :? TypeConstraintSubtypeOfTypeNode as oakNode ->   TypeConstraintSubtypeOfType
+        | :? TypeConstraintSupportsMemberNode as oakNode ->   TypeConstraintSupportsMember
+        | :? TypeDefnAbbrevNode as oakNode ->   TypeDefnAbbrev
+        | :? TypeDefnAugmentationNode as oakNode ->   TypeDefnAugmentation
+        | :? TypeDefnDelegateNode as oakNode ->   TypeDefnDelegate
+        | :? TypeDefnEnumNode as oakNode ->   TypeDefnEnum
+        | :? TypeDefnExplicitBodyNode as oakNode ->   TypeDefnExplicitBody
+        | :? TypeDefnExplicitNode as oakNode ->   TypeDefnExplicit
+        | :? TypeDefnRecordNode as oakNode ->   TypeDefnRecord
+        | :? TypeDefnRegularNode as oakNode ->   TypeDefnRegular
+        | :? TypeDefnUnionNode as oakNode ->   TypeDefnUnion
+        | :? TypeFunsNode as oakNode ->   TypeFuns
+        | :? TypeHashConstraintNode as oakNode ->   TypeHashConstraint
+        | :? TypeIntersectionNode as oakNode ->   TypeIntersection
+        | :? TypeLongIdentAppNode as oakNode ->   TypeLongIdentApp
+        | :? TypeMeasurePowerNode as oakNode ->   TypeMeasurePower
+        | :? TypeNameNode as oakNode ->   TypeName
+        | :? TypeOrNode as oakNode ->   TypeOr
+        | :? TypeParenNode as oakNode ->   TypeParen
+        | :? TypeSignatureParameterNode as oakNode ->   TypeSignatureParameter
+        | :? TypeSpreadNode as oakNode ->   TypeSpread
+        | :? TypeStaticConstantExprNode as oakNode ->   TypeStaticConstantExpr
+        | :? TypeStaticConstantNamedNode as oakNode ->   TypeStaticConstantNamed
+        | :? TypeStructTupleNode as oakNode ->   TypeStructTuple
+        | :? TypeTupleNode as oakNode ->   TypeTuple
+        | :? TypeWithGlobalConstraintsNode as oakNode ->   TypeWithGlobalConstraints
+        | :? UnionCaseNode as oakNode ->   UnionCase
+        | :? UnitNode as oakNode ->   Unit
+        | :? UnitOfMeasureNode as oakNode ->   UnitOfMeasure
+        | :? ValNode as oakNode ->   Val
+        | :? XmlDocNode as oakNode ->   XmlDoc
+        | _ -> Unknown
+
+type SymbolOccurrence = 
+    {
+        symbolNode : SyntaxOak.Node
+        symbolUse:FSharpSymbolUse
+        semanticReferent:SemanticReferent
+        pragmaticContext:PragmaticContext
+        syntacticRole : SyntacticRole
+    }
+    member this.range = this.symbolUse.Range
+    member this.symbol = this.symbolUse.Symbol
+    member this.displayName = this.symbol.DisplayName
+
+
+
+type FSharpScript with
+
+    member this.assemblyEntities = this.checkFileResults.PartialAssemblySignature.Entities |> Seq.cast<FSharpEntity>
+    member this.nodeOf (symbolUse: FSharpSymbolUse) =
+            this.oak.DescendantsAndSelf
+            |> Seq.filter (fun node ->
+                node.Range.StartLine = symbolUse.Range.StartLine
+                && node.Range.StartColumn <= symbolUse.Range.StartColumn
+            )
+            |> Seq.minBy (fun node ->
+                symbolUse.Range.StartColumn - node.Range.StartColumn
+            )
+    member this.usageOccurrences(usages: #seq<FSharpSymbolUse>) : SymbolOccurrence seq = usages |> Seq.map this.occurrenceOfUse
+        
+
+
+    member this.tryParentOf (childNode:SyntaxOak.Node) =
+         this.oak.DescendantsAndSelf |> Seq.tryFind (fun node -> node.Children |> Array.exists (fun child -> child = childNode))
+    member this.tryXmlDocCommentableNode (node:SyntaxOak.Node) = 
+        
+        if node.hasXmlDocProperty then
+            Some node 
+        else 
+            match this.tryParentOf node with 
+            | Some parent -> this.tryXmlDocCommentableNode(parent)
+            | None -> None
+    member this.tryXmlDocCommentableNode (occurrence:SymbolOccurrence) = this.tryXmlDocCommentableNode occurrence.symbolNode
+    member this.tryXmlDocAnchor(occurrence:SymbolOccurrence) = this.tryXmlDocCommentableNode occurrence.symbolNode
+    member this.occurrenceOfUse (symbolUse: FSharpSymbolUse) =
+        let oakNode = this.nodeOf symbolUse
+        {
+            symbolUse = symbolUse
+            semanticReferent = SemanticReferent.ofSymbol symbolUse.Symbol 
+            pragmaticContext = PragmaticContext.ofSymbolUse symbolUse 
+            syntacticRole = SyntacticRole.ofNode oakNode
+            symbolNode = oakNode
+        }
+    member this.BlockComment (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = occurrence.symbolNode
+
+            node.AddBefore(
+                TriviaNode(
+                    TriviaContent.BlockComment(
+                        sprintf "(*\n%s\n*)" (text.TrimEnd()),
+                        true,
+                        true
+                    ),
+                    node.Range
+                )
+            )
+            occurrence
+
+    member this.BlockCommentAnchored (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some node ->
+                node.AddBefore(
+                    TriviaNode(
+                        TriviaContent.BlockComment(
+                            sprintf "(*\n%s\n*)" (text.TrimEnd()),
+                            true,
+                            true
+                        ),
+                        node.Range
+                    )
+                )
+                occurrence
+            | None -> occurrence |> this.BlockComment text
+    member this.LineComment (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = occurrence.symbolNode
+
+            node.AddBefore(
+                TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "// %s" text), node.Range)
+            )
+            occurrence
+    member this.LineCommentAnchored (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some node ->
+                node.AddBefore(
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "// %s" text), node.Range)
+                )
+                occurrence
+            | None -> occurrence |> this.LineComment text
+    member this.SummaryComment (summary: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = occurrence.symbolNode
+
+            node.AddBefore(
+                TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "/// %s" summary), node.Range)
+            )
+            occurrence
+    member this.SummaryComment (summaryLines: #seq<string>) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = occurrence.symbolNode
+            summaryLines |> Seq.iter (fun summary -> 
+                node.AddBefore(
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "/// %s" summary), node.Range)
+                )
+            )
+            occurrence
+    member this.SummaryCommentAnchored (summary: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some node ->
+                node.AddBefore(
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "/// %s" summary), node.Range)
+                )
+                occurrence
+            | None -> occurrence |> this.SummaryComment summary
+    member this.SummaryCommentAnchored (summaryLines: #seq<string>) =
+        fun (occurrence: SymbolOccurrence) ->
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some node ->
+                summaryLines |> Seq.iter (fun summary ->
+                    node.AddBefore(
+                        TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "/// %s" summary), node.Range)
+                    )
+                )
+                occurrence
+            | None -> occurrence |> this.SummaryComment summaryLines
+
+
+
+    member this.SetXmlDoc(documentation: XmlDocNode)   =
+        fun (oakNode:SyntaxOak.Node)  ->
+            match oakNode.GetType().GetProperty("XmlDoc") |> Option.ofObj with
+            | Some property ->
+                match BackingFieldResolver.GetBackingField(property) |> Option.ofObj with
+                | Some backingField ->
+                    match backingField.GetValue(oakNode) |> Option.ofObj with
+                    | Some value ->
+                        let oldXmlDoc =
+                            unbox<XmlDocNode option> value
+                            |> Option.get
+
+                        let newXmlDoc =
+                            new XmlDocNode(Array.concat [| oldXmlDoc.Lines; documentation.Lines |], oakNode.Range)
+
+                        backingField.SetValue(oakNode, Some newXmlDoc)
+                    | None -> backingField.SetValue(oakNode, Some documentation)
+                | None ->
+                    consolewl "Unable to locate the XmlDoc backing field."
+                    match this.tryParentOf oakNode with 
+                    | Some parent  ->  parent |> this.SetXmlDoc documentation
+                    | None -> ()
+            | None ->
+                consolewl $"Node {oakNode.GetType().Name} has no XmlDoc property."
+                match this.tryParentOf oakNode with 
+                | Some parent -> parent |> this.SetXmlDoc documentation
+                | None -> ()
+
+    member this.XmlDocComment(occurrence:SymbolOccurrence)  =
+        fun (documentation: XmlPart) ->
+            let settings = XmlWriterSettings()
+            settings.OmitXmlDeclaration <- true
+            settings.ConformanceLevel <- ConformanceLevel.Fragment
+            settings.Indent <- true
+            settings.IndentChars <- "    "
+
+            let lines =
+                documentation
+                |> ElementBuilder.writeToStringWith settings
+                |> fun xml -> xml.TrimEnd([| '\r'; '\n' |])
+                |> fun xml -> xml.Split([| "\r\n"; "\n" |], StringSplitOptions.None)
+                |> Array.map (fun text -> "/// " + text)
+
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some xmlDocAnchor ->
+                let xmlDoc = XmlDocNode(lines, xmlDocAnchor.Range)
+
+                xmlDocAnchor |> this.SetXmlDoc(xmlDoc)
+                occurrence
+            | None ->  
+                let node = occurrence.symbolNode
+                node.AddBefore(
+                    TriviaNode(
+                        TriviaContent.BlockComment(
+                            lines |> String.concat "\n" |> _.TrimEnd(),
+                            true,
+                            true
+                        ),
+                        node.Range
+                    )
+                )
+                occurrence
+
+    member this.MarkdownComment (markdownDocument: Markdig.Syntax.MarkdownDocument) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = 
+                match this.tryXmlDocAnchor occurrence  with 
+                | Some node -> node 
+                | None -> occurrence.symbolNode
+            
+            node.AddBefore(
+                TriviaNode(
+                    TriviaContent.BlockComment(
+                        sprintf "(**\n%s\n*)" (markdownDocument.asString.TrimEnd([| '\r'; '\n' |])),
+                        true,
+                        true
+                    ),
+                    node.Range
+                )
+            )
+            occurrence
+
+    member this.CommandComment (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            let node = occurrence.symbolNode
+
+            node.AddBefore(
+                TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "(*** %s ***)" text), node.Range)
+            )
+            occurrence
+    member this.CommandCommentAnchored (text: string) =
+        fun (occurrence: SymbolOccurrence) ->
+            match this.tryXmlDocAnchor occurrence  with 
+            | Some node ->
+                node.AddBefore(
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "(*** %s ***)" text), node.Range)
+                )
+                occurrence
+            | None -> occurrence |> this.CommandComment text
+
+
+type FSharpSymbolUse with 
+    static member filterByName (lexicalForm:string) = 
+        fun (usages:#seq<FSharpSymbolUse>) -> usages |> Seq.filter (fun usage -> usage.Symbol.DisplayName = lexicalForm)
+    static member filterByName (systemType:System.Type) = 
+        fun (usages:#seq<FSharpSymbolUse>) -> usages |> Seq.filter (fun usage -> usage.Symbol.DisplayName = systemType.Name)
+
+
+type PatParameterNode with
+    member this.signature =
+        let parameterName =
+            match this.Pattern with
+            | Pattern.Named namedNode -> namedNode.Name.Text
+
+        let parameterType =
+            match this.Type with
+            | Some parameterType ->
+                match parameterType with
+                | Type.LongIdent longIdent ->
+                    longIdent.Content
+                    |> List.map (fun content ->
+                        match content with
+                        | IdentifierOrDot.Ident ident -> ident.Text)
+                    |> String.concat " "
+
+        parameterName, parameterType
+
+type ImplicitConstructorNode with
+    member this.parameterSignatures =
+        this.DescendantsAndSelf
+        |> Seq.choose (function
+            | :? PatParameterNode as parameter -> Some parameter
+            | _ -> None)
+        |> Seq.map (fun parameter -> parameter.signature)
+        |> Seq.toArray
+
+
+
+
+type FSharpCheckFileResults with
+    member this.AllEntities = this.PartialAssemblySignature.Entities
+
+type Oak with
+
+    member this.fantomasText = CodeFormatter.FormatOakAsync(this) |> Async.RunSynchronously
+
+
+    member this.findAntecedent<'TargetNode when 'TargetNode :> Node>
+        ([<CallerLineNumber; Optional; DefaultParameterValue(0)>] callerLine: int)
+        : 'TargetNode option =
+
+        this.DescendantsAndSelf
+        |> Seq.choose (function
+            | :? 'TargetNode as target when target.Range.EndLine < callerLine -> Some target
+
+            | _ -> None)
+        |> Seq.sortBy (fun node -> node.Range.EndLine, node.Range.EndColumn)
+        |> Seq.tryHead
+
+    member this.findSuccedent<'TargetNode when 'TargetNode :> Node>
+        ([<CallerLineNumber; Optional; DefaultParameterValue(0)>] callerLine: int)
+        : 'TargetNode option =
+
+        this.DescendantsAndSelf
+        |> Seq.choose (function
+            | :? 'TargetNode as target when target.Range.StartLine > callerLine -> Some target
+
+            | _ -> None)
+        |> Seq.sortBy (fun node -> node.Range.StartLine, node.Range.StartColumn)
+        |> Seq.tryHead
+
+    member this.BlockComment<'TargetNode when 'TargetNode :> Node>
+        ([<CallerLineNumber; Optional; DefaultParameterValue(0)>] callerLine: int)
+        =
+        fun (text: string) ->
+            match this.findSuccedent<'TargetNode> callerLine with
+            | Some node ->
+                let nodeTrivia =
+                    TriviaNode(
+                        TriviaContent.BlockComment(sprintf "(*\n%s\n*)" (text.TrimEnd([| '\r'; '\n' |])), true, true),
+                        node.Range
+                    )
+
+                node.AddBefore(nodeTrivia)
+            | None -> ()
+
+    member this.LineComment<'TargetNode when 'TargetNode :> Node>
+        ([<CallerLineNumber; Optional; DefaultParameterValue(0)>] callerLine: int)
+        =
+        fun (text: string) ->
+            match this.findSuccedent<'TargetNode> callerLine with
+            | Some node ->
+                let nodeTrivia =
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "// %s" text), node.Range)
+
+                node.AddBefore(nodeTrivia)
+            | None -> ()
+
+    member this.SummaryComment<'TargetNode when 'TargetNode :> Node>
+        ([<CallerLineNumber; Optional; DefaultParameterValue(0)>] callerLine: int)
+        =
+        fun (summary: string) ->
+            match this.findSuccedent<'TargetNode> callerLine with
+            | Some node ->
+                let nodeTrivia =
+                    TriviaNode(TriviaContent.CommentOnSingleLine(sprintf "/// %s" summary), node.Range)
+
+                node.AddBefore(nodeTrivia)
+            | None -> ()
+
+
+
+
+let thisScript = FSharpScript.ofCurrentFile()
+module thisLine =
+
+        type SymbolObservation =
+            {
+                linesAbove: SymbolOccurrence array
+                currentLine: SymbolOccurrence array
+                linesBelow: SymbolOccurrence array
+            }
+            member this.closestAbove = 
+                match this.linesAbove |> Array.truncate 1 with 
+                | [| closest |] -> Some closest
+                | _ -> None
+            member this.closestBelow = 
+                match this.linesBelow |> Array.truncate 1 with 
+                | [| closest |] -> Some closest
+                | _ -> None
+            static member ofName(
+                [<CallerLineNumber; Optional; DefaultParameterValue(0)>]
+                callerLine: int
+            )  =
+                fun (name: string) ->
+
+                    let matchingUsages =
+                        thisScript.symbolUses
+                        |> FSharpSymbolUse.filterByName name
+                        |> Seq.toArray
+
+                    let above =
+                        matchingUsages
+                        |> Array.filter (fun usage ->
+                            usage.Range.StartLine < callerLine
+                        )
+                        |> Array.sortByDescending (fun usage ->
+                            usage.Range.StartLine,
+                            usage.Range.StartColumn
+                        )
+                        |> Array.map thisScript.occurrenceOfUse
+                    let current =
+                        matchingUsages
+                        |> Array.filter (fun usage ->
+                            usage.Range.StartLine = callerLine
+                        )
+                        |> Array.sortBy (fun usage ->
+                            usage.Range.StartLine,
+                            usage.Range.StartColumn
+                        )
+                        |> Array.map thisScript.occurrenceOfUse
+
+                    let below =
+                        matchingUsages
+                        |> Array.filter (fun usage ->
+                            usage.Range.StartLine > callerLine
+                        )
+                        |> Array.sortBy (fun usage ->
+                            usage.Range.StartLine,
+                            usage.Range.StartColumn
+                        )
+                        |> Array.map thisScript.occurrenceOfUse
+
+                    {
+                        linesAbove = above
+                        currentLine = current
+                        linesBelow = below
+                    }
+
+type FSharpSymbolUse with 
+    member this.startLineNodes = 
+        thisScript.oak.DescendantsAndSelf
+        |> Seq.filter (fun node ->
+            node.Range.StartLine = this.Range.StartLine
+        )
+        |> Seq.toArray
+    member this.startEndLineNodes = 
+            this.startLineNodes
+            |> Seq.filter (fun node ->
+                node.Range.StartLine = node.Range.EndLine
+            )
+            |> Seq.toArray
+    member this.startLineColumnNodes = 
+            this.startLineNodes
+            |> Seq.filter (fun node ->
+                node.Range.StartColumn = this.Range.StartColumn
+            )
+            |> Seq.toArray
+    member this.tryCommentableNode = 
+        match this.startLineColumnNodes |> Array.map thisScript.tryXmlDocCommentableNode |> Array.distinct with 
+        | [| commentableNode |] -> Some commentableNode
+        | _ -> None
+
+
+type PragmaticContext with 
+    member this.chooser (occurrence:SymbolOccurrence) = 
+        if occurrence.pragmaticContext = this then 
+            Some occurrence
+        else 
+            None
+    member this.chooser(symbolUse:FSharpSymbolUse) = 
+                    match this with
+                    | PragmaticContext.Attribute when symbolUse.IsFromAttribute -> Some symbolUse
+                    | PragmaticContext.ComputationExpression when symbolUse.IsFromComputationExpression -> Some symbolUse
+                    | PragmaticContext.Definition when symbolUse.IsFromDefinition -> Some symbolUse
+                    | PragmaticContext.DispatchSlotImplementation when symbolUse.IsFromDispatchSlotImplementation -> Some symbolUse
+                    | PragmaticContext.OpenStatement when symbolUse.IsFromOpenStatement -> Some symbolUse
+                    | PragmaticContext.Pattern when symbolUse.IsFromPattern -> Some symbolUse
+                    | PragmaticContext.UseInType when symbolUse.IsFromType -> Some symbolUse
+                    | PragmaticContext.Use when symbolUse.IsFromUse -> Some symbolUse
+                    | _ -> None
+
+type SemanticReferent with 
+    member this.chooser (occurrence:SymbolOccurrence) = 
+        if occurrence.semanticReferent = this then 
+            Some occurrence
+        else 
+            None
+
+type SyntacticRole with 
+    member this.chooser (occurrence:SymbolOccurrence) = 
+        if occurrence.syntacticRole = this then 
+            Some occurrence
+        else 
+            None
+
+module SymbolOccurrence =
+    let chooseContext (context:PragmaticContext) (occurrences:#seq<SymbolOccurrence>) = 
+        occurrences |> Seq.choose context.chooser
+    let chooseReferent (referent:SemanticReferent) (occurrences:#seq<SymbolOccurrence>) = 
+        occurrences |> Seq.choose referent.chooser
+    let chooseReferentOfType  (systemType:System.Type) (occurrences:#seq<SymbolOccurrence>) = 
+        occurrences |> Seq.choose (fun occurrence ->  
+            match occurrence.semanticReferent with 
+            | SemanticReferent.Class when systemType.IsClass -> Some occurrence
+            | SemanticReferent.Interface when systemType.IsInterface -> Some occurrence
+            | SemanticReferent.Enum when systemType.IsEnum -> Some occurrence
+            | SemanticReferent.OtherEntity  -> Some occurrence
+            | _ -> None
+        )
+
+    let chooseRole (role:SyntacticRole) (occurrences:#seq<SymbolOccurrence>) = 
+        occurrences |> Seq.choose role.chooser
+    let filterName (name:string) (occurrences:#seq<SymbolOccurrence>) = 
+        occurrences |> Seq.filter (fun occurrence -> occurrence.displayName = name)
+
+
+type SymbolOccurrence with 
+
+    member this.tryEntity = 
+        try 
+            Some(this.symbol :?> FSharpEntity)
+        with
+        | _ -> None
+    member this.tryMember = 
+        match this.symbol with 
+        | :? FSharpMemberOrFunctionOrValue as memberSymbol when memberSymbol.IsMember -> Some memberSymbol
+        | _ -> None
+    member this.tryFunction = 
+        match this.symbol with 
+        | :? FSharpMemberOrFunctionOrValue as functionSymbol when functionSymbol.IsFunction -> Some functionSymbol
+        | _ -> None
+    member this.tryValue = 
+        match this.symbol with 
+        | :? FSharpMemberOrFunctionOrValue as valueSymbol when valueSymbol.IsValue -> Some valueSymbol
+        | _ -> None
+    member this.tryMembers = 
+        match this.tryEntity with 
+        | Some entity -> 
+            entity.MembersFunctionsAndValues
+            |> Seq.cast<FSharpMemberOrFunctionOrValue>
+            |> Seq.filter (fun symbol -> symbol.IsMember)
+        | None -> Seq.empty
+    member this.tryInstanceMembers = 
+        this.tryMembers
+        |>  Seq.filter (fun symbol -> symbol.IsInstanceMember)
+    member this.tryStaticMembers = 
+        this.tryMembers
+        |>  Seq.filter (fun symbol -> not symbol.IsInstanceMember)
+    member this.tryConstructors = 
+        this.tryMembers
+        |>  Seq.filter (fun symbol -> symbol.IsConstructor)
+    member this.tryImplicitConstructors = 
+        this.tryConstructors
+        |>  Seq.filter (fun symbol -> symbol.IsImplicitConstructor)
+    member this.tryImplicitConstructor = 
+        if this.tryImplicitConstructors.Count() = 0 then 
+            None 
+        else 
+            this.tryImplicitConstructors |> Seq.head |> Some
+    member this.tryParameters = 
+        match this.tryMember with 
+        | Some member' -> 
+            member'.CurriedParameterGroups |> Seq.collect id
+        | None -> Seq.empty
+    member this.tryFunctions = 
+        match this.tryEntity with 
+        | Some entity -> 
+            entity.MembersFunctionsAndValues
+            |> Seq.cast<FSharpMemberOrFunctionOrValue>
+            |> Seq.filter (fun symbol -> symbol.IsFunction)
+        | None -> Seq.empty
+    member this.tryValues = 
+        match this.tryEntity with 
+        | Some entity -> 
+            entity.MembersFunctionsAndValues
+            |> Seq.cast<FSharpMemberOrFunctionOrValue>
+            |> Seq.filter (fun symbol -> symbol.IsValue)
+        | None -> Seq.empty
+    member this.tryProperties = 
+        match this.tryEntity with 
+        | Some entity -> 
+            entity.MembersFunctionsAndValues
+            |> Seq.cast<FSharpMemberOrFunctionOrValue>
+            |> Seq.filter (fun symbol -> symbol.IsProperty)
+        | None -> Seq.empty
+    member this.tryMethods = 
+        match this.tryEntity with 
+        | Some entity -> 
+            entity.MembersFunctionsAndValues
+            |> Seq.cast<FSharpMemberOrFunctionOrValue>
+            |> Seq.filter (fun symbol -> symbol.IsMethod)
+        | None -> Seq.empty
+type FSharpScript with
+    member this.tryDefinitionOccurrenceOf (symbol: FSharpSymbol) =
+        this.checkFileResults.GetUsesOfSymbolInFile(symbol)
+        |> Seq.tryFind (fun usage -> usage.IsFromDefinition)
+        |> Option.map this.occurrenceOfUse
+    member this.tryImplicitConstructorOccurrence (typeOccurrence: SymbolOccurrence) =
+
+        match typeOccurrence.tryImplicitConstructor,
+              this.tryXmlDocAnchor typeOccurrence with
+
+        | Some constructor, Some (:? TypeNameNode as typeName) ->
+            typeName.ImplicitConstructor
+            |> Option.bind (fun constructorNode ->
+                this.tryDefinitionOccurrenceOf constructor
+                |> Option.map (fun occurrence ->
+                    {
+                        occurrence with
+                            symbolNode = constructorNode
+                            syntacticRole = SyntacticRole.ImplicitConstructor
+                    }
+                )
+            )
+
+        | _ -> None
+    member this.tryParameterOccurrences(occurrence: SymbolOccurrence) = 
+        occurrence.tryParameters |> Seq.choose this.tryDefinitionOccurrenceOf 
+    member this.tryInstanceMemberOccurrences(occurrence: SymbolOccurrence) = 
+        occurrence.tryInstanceMembers |> Seq.choose this.tryDefinitionOccurrenceOf
+    member this.occurrencesContainingName (name:string) = 
+        this.symbolUses
+        |> Seq.filter (fun usage -> usage.Symbol.DisplayName.Contains name)
+        |> this.usageOccurrences
+        |> Seq.toArray
+    member this.occurrencesOfName (name:string) = 
+        this.symbolUses
+        |> Seq.filter (fun usage -> usage.Symbol.DisplayName = name)
+        |> this.usageOccurrences
+        |> Seq.toArray
+    member this.occurrencesOfType (systemType:System.Type) = 
+        this.symbolUses
+        |> Seq.filter (fun usage -> usage.Symbol.DisplayName = systemType.Name)
+        |> this.usageOccurrences
+        |> SymbolOccurrence.chooseReferentOfType systemType
+        |> Seq.toArray
+        
+    member this.definitionOf (identifier:string) = 
+                this.symbolUses
+                |> FSharpSymbolUse.filterByName identifier
+                |> Seq.choose PragmaticContext.Definition.chooser
+                |> Seq.exactlyOne
+                |> this.occurrenceOfUse
+
+module xmldoc = xmlDocumentation
+
+type SomeType
+      (a: int, b: int) =
+    member _.Sum() = a + b
+module SomeTypeOccurrence = 
+    let type' = 
+        typeof<SomeType>.Name |> thisLine.SymbolObservation.ofName() |> _.closestAbove.Value
+        |> thisScript.SummaryCommentAnchored "This is the type"
+    let implicitConstructor =
+        type'
+        |> thisScript.tryImplicitConstructorOccurrence |> Option.get
+        |> thisScript.SummaryComment "This is the implicit constructor"
+    let instanceMember = 
+        type'
+        |> thisScript.tryInstanceMemberOccurrences |> Seq.exactlyOne
+        |> thisScript.SummaryCommentAnchored "This is the member"
+    let constructorParameters =
+        implicitConstructor
+        |> thisScript.tryParameterOccurrences
+
+let sourceFilePath =
+    Path.Combine(__SOURCE_DIRECTORY__, __SOURCE_FILE__)
+
+let docsFilePath = Path.Combine(Path.GetDirectoryName sourceFilePath, "docs", __SOURCE_FILE__)
+File.WriteAllText(docsFilePath,  thisScript.oak.fantomasText)

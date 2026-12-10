@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Aletheia/Aletheia.fsproj" />
+  <Project Path="TypeProvider/TypeProvider.fsproj" Id="171503a5-217f-4450-b06c-d04c5f3c3dc4" />
 </Solution>

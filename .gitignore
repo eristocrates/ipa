@@ -3,6 +3,7 @@ Language/Prolog/SWI-Prolog/swipl-9.2.9-1.x64/library/semweb
 **/.vs
 .fake
 secret/
+.deslop/
 .git/objects/pack/
 Application/Microsoft/Edge/data_dir/
 Source-code/Host-environment/Common-Language-Runtime/FSharp/Interactive/DoxAletheia/*.nq

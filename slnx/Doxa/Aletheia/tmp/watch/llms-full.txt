@@ -2,7 +2,27 @@
 
 ## Docs
 
+### [Example](http://localhost:8901/Example.md)
+
+Example
+Let us change our traditional attitude to the construction of programs: Instead of imagining that our main task is to instruct a computer what to do, let us concentrate rather on explaining to human beings what we want a computer to do.
+
+    A quotation about literate programming.
+
+Donald Knuth
+
+let consolewl (line: string) = Console.WriteLine line
+This is a test to include loads
+#load @"D:\https\com\github\eristocrates\ipa\slnx\Doxa\Aletheia\repl.fsx"
+
 ### [Hello world](http://localhost:8901/index.md)
 
 Hello world
+
+### [MetaLiterate](http://localhost:8901/MetaLiterate.md)
+
+MetaLiterate
+Let us change our traditional attitude to the construction of programs: Instead of imagining that our main task is to instruct a computer what to do, let us concentrate rather on explaining to human beings what we want a computer to do.
+Donald Knuth, "Literate Programming (1984)" CSLI, 1992, pg. 99.
+Introductionthis is an introductory paragraph
 

@@ -1,3 +1,4 @@
 {
-    "sagefs.projectPath": "d:\\https\\com\\github\\eristocrates\\ipa\\slnx\\Doxa\\Aletheia\\Aletheia.fsproj"
+    "sagefs.projectPath": "d:\\https\\com\\github\\eristocrates\\ipa\\slnx\\Doxa\\Aletheia\\Aletheia.fsproj",
+    "editor.inlayHints.enabled": "offUnlessPressed"
 }

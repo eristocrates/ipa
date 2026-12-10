@@ -3,30 +3,144 @@
     <PropertyGroup>
         <OutputType>Library</OutputType>
         <TargetFramework>net10.0</TargetFramework>
+		<WarnOn>3390</WarnOn>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 	<ItemGroup>
 		<None Include="paket.*"></None>
-		<None Include="*.fsx"></None>
-		<None Include="docs"></None>
+		<!-- <None Include="*.fsx"></None> -->
+		<None Include="docs/**"></None>
     </ItemGroup>
 	<ItemGroup>
-		<Compile Include="Clipboard.fs"></Compile>		
-		<Compile Include="Markdown.fs"></Compile>		
-        <Compile Include="Aletheia.fs"></Compile>
+		<!-- <Compile Include="..\paket-files\fsprojects\FSharp.TypeProviders.SDK\src\ProvidedTypes.fs"></Compile> -->
+		<Compile Include="UnitsOfMeasure.fs"></Compile>
+		<Compile Include="CoreExtensions.fs"></Compile>
+		<Compile Include="MetaLiterate.fs"></Compile>
+		<Compile Include="XmlExtensions.fs"></Compile>
+		<Compile Include="AngleSharpExtensions.fs"></Compile>
+		<Compile Include="TextExtensions.fs"></Compile>
+		<Compile Include="AstExtensions.fs"></Compile>
+		<Compile Include="MarkdownAuthoring.fs"></Compile>
+		<Compile Include="LiterateAuthoring.fs"></Compile>		
+		<Compile Include="TaskExtensions.fs"></Compile>
+		<Compile Include="PublicSuffixExtensions.fs"></Compile>
+		<Compile Include="PathExtensions.fs"></Compile>
+		<Compile Include="AntlrExtensions.fs"></Compile>
+		<Compile Include="SpanExtensions.fs"></Compile>
+		<Compile Include="RocksDB.fs"></Compile>
+		<Compile Include="RocksID.fs"></Compile>
+		<Compile Include="RdfTerms.fs"></Compile>
+		<Compile Include="InternetProtocolSuite.fs"></Compile>
+		<Compile Include="Iana.fs"></Compile>
+		<Compile Include="Provided.fs"></Compile>
+		<Compile Include="Aletheia.fs"></Compile>
     </ItemGroup>
 	<ItemGroup>
 		<PackageReference Update="FSharp.Core" Version="10.1.201" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Update="FSharp.Core" Version="10.1.201" />
+		<PackageReference Include="ADFNet.Core" Version="2.0.1-alpha.0.13" />
+		<PackageReference Include="AngleSharp" Version="1.10.5" />
+		<PackageReference Include="Antlr4.Runtime" Version="4.6.6" />
+		<PackageReference Include="Blake3" Version="3.0.2" />
+		<PackageReference Include="Bosak.Schema" Version="0.5.0-beta.1" />
+		<PackageReference Include="Bosak.XPath.Api" Version="1.81.17" />
+		<PackageReference Include="Bosak.XQuery" Version="1.81.17" />
+		<PackageReference Include="Bosak.Xslt" Version="1.81.17" />
+		<PackageReference Include="Bpmn.Interchange" Version="0.5.0" />
+		<PackageReference Include="Bpmn.Semantics" Version="0.5.0" />
+		<PackageReference Include="BrowserApi" Version="0.1.0-preview.9" />
+		<PackageReference Include="CaseConverter" Version="2.0.1" />
+		<PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
+		<PackageReference Include="Conari" Version="1.5.0" />
+		<PackageReference Include="Cucumber.CucumberExpressions" Version="20.2.0" />
+		<PackageReference Include="Cucumber.HtmlFormatter" Version="24.4.0" />
+		<PackageReference Include="Cyjs.NET" Version="0.0.4" />
+		<PackageReference Include="Deedle" Version="8.1.0" />
+		<PackageReference Include="dotNetRdf" Version="3.5.2" />
+		<PackageReference Include="DotNext" Version="6.16.0" />
+		<PackageReference Include="DynamicObj" Version="8.0.0" />
+		<PackageReference Include="Fabulous.AST" Version="2.0.0-pre09" />
+		<PackageReference Include="Fabulous.AST.Build" Version="2.0.0-pre06">
+		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		  <PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+		<PackageReference Include="Fabulous.AST.Json" Version="2.0.0-pre06" />
+		<PackageReference Include="Fantomas.Core" Version="8.1.3" />
+		<PackageReference Include="FolkerKinzel.MimeTypes" Version="5.6.0" />
+		<PackageReference Include="FsCheck" Version="3.6.0" />
+		<PackageReference Include="FSharp.Collections.ParallelSeq" Version="1.2.0" />
+		<PackageReference Include="FSharp.Data" Version="8.2.1" />
+		<PackageReference Include="FSharp.Data.LiteralProviders" Version="1.0.3" />
 		<PackageReference Include="FSharp.Formatting" Version="22.0.0" />
 		<PackageReference Include="FSharp.Formatting.Literate" Version="22.0.0" />
-		<PackageReference Include="Ionide.ProjInfo" Version="0.76.0" />
+		<PackageReference Include="FSharp.HashCollections" Version="0.3.4" />
+		<PackageReference Include="FSharp.Literals" Version="2.2.15" />
+		<PackageReference Include="FSharp.Stats" Version="1.0.0-preview.1" />
+		<PackageReference Include="FSharp.SystemTextJson" Version="1.4.36" />
+		<PackageReference Include="FSharp.ViewEngine" Version="2026.8.2" />
+		<PackageReference Include="FSharpPlus" Version="1.9.1" />
+		<PackageReference Include="G-Research.FSharp.Analyzers" Version="0.26.0">
+		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		  <PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+		<PackageReference Include="GCore.Antlr.Grammers.Antlr" Version="1.5969.18" />
+		<PackageReference Include="GCore.Antlr.Grammers.Iri" Version="1.5969.18" />
+		<PackageReference Include="Gherkin" Version="43.0.0" />
+		<PackageReference Include="Hedgehog" Version="2.0.4" />
+		<PackageReference Include="Humanizer" Version="3.0.10" />
+		<PackageReference Include="icu.net" Version="4.0.1-beta.3" />
+		<PackageReference Include="ICU4N" Version="60.1.0-alpha.440" />
+		<PackageReference Include="Ionide.ProjInfo" Version="0.70.2" />
+		<PackageReference Include="Ionide.ProjInfo.FCS" Version="0.70.2" />
+		<PackageReference Include="Lib.Harmony" Version="2.4.3" />
+		<PackageReference Include="LinqToRegex" Version="2.5.0" />
+		<PackageReference Include="LitXml" Version="0.1.0" />
+		<PackageReference Include="Marey" Version="1.0.0" />
+		<PackageReference Include="Marey.Anim" Version="1.0.0" />
+		<PackageReference Include="Marey.Core" Version="1.0.0" />
 		<PackageReference Include="Markdig" Version="1.6.0" />
+		<PackageReference Include="Meziantou.Framework" Version="6.0.22" />
+		<PackageReference Include="Meziantou.Framework.Language.Regex" Version="4.0.10" />
+		<PackageReference Include="Meziantou.Framework.Unicode" Version="2.0.19" />
+		<PackageReference Include="Mime-Detective" Version="25.8.1" />
+		<PackageReference Include="Mono.Reflection" Version="2.0.0" />
+		<PackageReference Include="Nager.PublicSuffix" Version="3.8.0" />
+		<PackageReference Include="NeXL" Version="1.6.0" />
 		<PackageReference Include="NLanguageTag" Version="4.1.2" />
+		<PackageReference Include="OWLSharp" Version="5.0.1" />
+		<PackageReference Include="OWLSharp.Extensions" Version="5.0.1" />
+		<PackageReference Include="PDFsharp" Version="7.0.0-preview-2" />
+		<PackageReference Include="PDFsharp-MigraDoc" Version="7.0.0-preview-2" />
+		<PackageReference Include="Pipelines.Sockets.Unofficial" Version="2.2.16" />
+		<PackageReference Include="Plotly.NET" Version="6.0.0" />
+		<PackageReference Include="Prime" Version="11.5.5" />
+		<PackageReference Include="Ranvier" Version="0.2.1" />
+		<PackageReference Include="Ranvier.Css" Version="0.3.0" />
+		<PackageReference Include="Ranvier.Css.Bindings" Version="0.2.0" />
+		<PackageReference Include="Ranvier.Css.View" Version="0.3.1" />
+		<PackageReference Include="Ranvier.D5" Version="0.5.1" />
+		<PackageReference Include="Ranvier.D5.Charts" Version="0.5.1" />
+		<PackageReference Include="Ranvier.Dom" Version="0.1.0" />
+		<PackageReference Include="RDFSharp" Version="4.0.2" />
+		<PackageReference Include="Regx" Version="0.3.6" />
+		<PackageReference Include="regXwild" Version="1.4.0" />
+		<PackageReference Include="RelaxNG" Version="5.0.0-pre" />
+		<PackageReference Include="relaxngDatatype" Version="1.0.0.39" />
+		<PackageReference Include="RocksDB" Version="11.12.0.7641" />
+		<PackageReference Include="RocksDbNative" Version="6.2.2" />
+		<PackageReference Include="ShapeSifter" Version="1.1.32" />
 		<PackageReference Include="Spectre.Console" Version="0.57.2" />
 		<PackageReference Include="TDesu.FSharp" Version="3.0.1" />
 		<PackageReference Include="TextCopy" Version="6.2.1" />
+		<PackageReference Include="TypeShape" Version="10.0.0" />
+		<PackageReference Include="UnicodeHelper" Version="1.1.0" />
+		<PackageReference Include="UnicodeInformation" Version="2.7.1" />
+		<PackageReference Include="Universal.Common" Version="8.5.0" />
+		<PackageReference Include="Unquote" Version="7.0.1" />
+		<PackageReference Include="XParsec" Version="1.0.0" />
+		<PackageReference Include="FSharp.TypeProviders.SDK" Version="8.11.0" />
 	</ItemGroup>
 	
 

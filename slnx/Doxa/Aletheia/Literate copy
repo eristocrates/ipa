@@ -1,0 +1,259 @@
+module Doxa.Aletheia.Literate
+
+open Doxa.Aletheia.Extensions.Clipboard
+
+open Fantomas.Core
+open Fantomas.Core.SyntaxOak
+open FSharp.Compiler.Syntax
+open FSharp.Formatting.CodeFormat
+open FSharp.Formatting.Literate
+open FSharp.Formatting.Literate.Evaluation
+open FSharp.Formatting.Markdown
+open Markdig.Helpers
+open Markdig.Parsers
+open Markdig.Renderers.Normalize
+open Markdig.Syntax
+open Markdig.Syntax.Inlines
+open System
+open System.IO
+open System.Runtime.CompilerServices
+open System.Runtime.InteropServices
+
+// | CommentOnSingleLine of string
+// | CommentOnSingleLineWithLeadingNewlines of newlines: int * comment: string
+// | LineCommentAfterSourceCode of comment: string
+// | BlockComment of comment: string * newlineBefore: bool * newlineAfter: bool
+
+module comment =
+    let block (text: string) =
+        sprintf "(**\n%s\n*)" (text.TrimEnd([| '\r'; '\n' |]))
+
+    module singleLine =
+        let value (text: string) = sprintf "(*** %s ***)" text
+        let keyValue (key: string) (value: string) = sprintf "(*** %s: %s ***)" key value
+
+    let hide = singleLine.value "hide"
+    let raw = singleLine.value "raw"
+
+    let defineSnippet (snippetName: string) =
+        singleLine.keyValue "define" snippetName
+
+    let includeSnippet (snippetName: string) =
+        singleLine.keyValue "include" snippetName
+
+    module include_value =
+        let value (value: string) =
+            singleLine.keyValue "include-value" value
+
+        let numbers = value "numbers"
+
+    let include_it = singleLine.value "include-it"
+
+module condition =
+    let value (value: string) =
+        comment.singleLine.keyValue "condition" value
+
+    let prepare = value "prepare"
+    let ipynb = value "ipynb"
+    let tex = value "tex"
+    let html = value "html"
+
+
+markdown {
+    h1 { "First-level heading" }
+
+    paragraph {
+        "Some more documentation using "
+        codeSpan "Markdown"
+        "."
+    }
+}
+|> _.asString
+|> comment.block
+|> String.Clipboard.clip
+
+
+(**
+# First-level heading
+
+Some more documentation using `Markdown`.
+*)
+let helloWorld () = printfn "Hello world!"
+
+markdown {
+    h2 { "Second-level heading" }
+    paragraph { "With some more documentation" }
+}
+|> _.asString
+|> comment.block
+|> String.Clipboard.clip
+
+(**
+## Second-level heading
+
+With some more documentation
+*)
+// let numbers = [ 0..99 ]
+(*** include-value: numbers ***)
+// comment.include_value.numbers.clip
+// List.sum numbers
+(*** include-it ***)
+// comment.include_it.clip
+
+let fsxPath =
+    "D:\https\com\github\eristocrates\ipa\slnx\Doxa\Aletheia\Experiment.fsx"
+
+let htmlPath = Path.ChangeExtension(fsxPath, ".html")
+let mdPath = Path.ChangeExtension(fsxPath, ".md")
+
+
+let literateDocument =
+    Literate.ParseAndCheckScriptFile(fsxPath, onError = eprintfn "%s")
+
+do
+    use evaluator = new FsiEvaluator()
+    Literate.ConvertScriptFile(fsxPath, output = mdPath, outputKind = OutputKind.Markdown, fsiEvaluator = evaluator)
+
+File.WriteAllText(htmlPath, Literate.ToHtml(literateDocument))
+
+#r @"C:\Program Files\dotnet\sdk\10.0.201\FSharp\FSharp.Compiler.Service.dll"
+
+open System.IO
+open FSharp.Compiler.CodeAnalysis
+open FSharp.Compiler.Syntax
+open FSharp.Compiler.Text
+
+
+let sourcePath = Path.Combine(__SOURCE_DIRECTORY__, "Example.fsx")
+
+let sourceText = File.ReadAllText(sourcePath) |> SourceText.ofString
+
+let checker = FSharpChecker.Create()
+
+let projectOptions, _ =
+    checker.GetProjectOptionsFromScript(sourcePath, sourceText)
+    |> Async.RunSynchronously
+
+let parsingOptions, _ = checker.GetParsingOptionsFromProjectOptions(projectOptions)
+
+let parseResult =
+    checker.ParseFile(sourcePath, sourceText, parsingOptions)
+    |> Async.RunSynchronously
+
+
+let (ParsedInput.ImplFile syntaxTree) = parseResult.ParseTree
+let (SynModuleOrNamespace(decls = declarations)) = syntaxTree.Contents[0]
+let (SynModuleDecl.Let(bindings = letBindings)) = declarations[0]
+let (SynBinding(headPat = letPattern)) = letBindings[0]
+let (SynPat.Named(ident = letIdent)) = letPattern
+let (SynIdent(letIdentifier, _)) = letIdent
+
+letIdentifier.idText
+
+    32
+
+let (SynBinding(valData = bindingData)) = letBindings[0]
+bindingData
+sourceText.GetSubTextFromRange declarations[0].Range
+
+open System.Runtime.CompilerServices
+open System.Runtime.InteropServices
+
+type FSharpSource =
+
+    static member Here
+        (
+            [<CallerFilePath; Optional; DefaultParameterValue("")>] file: string,
+            [<CallerLineNumber; Optional; DefaultParameterValue(0)>] line: int
+        ) =
+        file, line
+
+type SourceBinding = { Identifier: string; Source: string }
+
+let describeBinding (sourceText: ISourceText) (declaration: SynModuleDecl) : SourceBinding option =
+
+    match declaration with
+    | SynModuleDecl.Let(bindings = [ SynBinding(headPat = pattern) ]) ->
+
+        let identifier =
+            match pattern with
+            | SynPat.Named(ident = SynIdent(identifier, _)) -> Some identifier.idText
+
+            | SynPat.LongIdent(longDotId = SynLongIdent(id = [ identifier ])) -> Some identifier.idText
+
+            | _ -> None
+
+        identifier
+        |> Option.map (fun name ->
+            { Identifier = name
+              Source = sourceText.GetSubTextFromRange(declaration.Range) })
+
+    | _ -> None
+
+let numbers = [ 0..99 ] |> List.filter (fun number -> number % 2 = 0)
+
+let _, callerLine = FSharpSource.Here()
+
+let previousDeclaration =
+    declarations
+    |> List.filter (fun declaration -> declaration.Range.EndLine < callerLine)
+    |> List.tryLast
+
+let previousBinding =
+    previousDeclaration |> Option.bind (describeBinding sourceText)
+
+let markdownExperiment =
+    markdown {
+        h1 {
+            "An Experiment in "
+            strong { "Literate F#" }
+        }
+
+        paragraph {
+            "This document is simultaneously: "
+            emphasis { "F# computation expressions" }
+            "."
+        }
+
+        h2 { "References" }
+
+        paragraph {
+            "Consult the "
+            link "https://spec.commonmark.org/0.31.2/" { "CommonMark specification" }
+            "."
+        }
+
+        h2 { "Examples" }
+
+        bulletList {
+            paragraph {
+                "Inline code: "
+                codeSpan "let result = 42"
+            }
+
+            "An example containing a nested list."
+
+            numberedList {
+                "First nested item"
+                "Second nested item"
+            }
+        }
+
+
+        quote { paragraph { "This paragraph belongs to a block quotation." } }
+
+        fencedCode
+            "fsharp"
+            """
+let numbers = [ 1 .. 10 ]
+let total = List.sum numbers
+"""
+
+        thematicBreak ()
+
+        paragraph {
+            "The final paragraph begins here."
+            hardBreak ()
+            "This text follows a hard line break."
+        }
+    }

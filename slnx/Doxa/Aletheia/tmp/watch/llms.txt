@@ -2,4 +2,6 @@
 
 ## Docs
 
+- [Example](http://localhost:8901/Example.md)
 - [Hello world](http://localhost:8901/index.md)
+- [MetaLiterate](http://localhost:8901/MetaLiterate.md)
