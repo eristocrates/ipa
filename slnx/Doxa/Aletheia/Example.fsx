@@ -96,7 +96,30 @@ let phoneNumber = PhoneNumberRegex.Match "555-867-5309"
 phoneNumber.prefix
 
 
+module info = 
+    let csv = FileInfo @"D:\https\com\github\eristocrates\ipa\slnx\Doxa\Aletheia\info.csv"
+info.csv
 
+type CsvFile(filename) =
+    // Cache the sequence of all data lines (all lines but the first)
+    let header = File.ReadAllLines(filename) |> Seq.item 0 |> _.Split(',')
+    let data =
+        seq {
+            for line in File.ReadAllLines(filename) |> Seq.skip 1 ->
+                line.Split(',') |> Array.map float
+        }
+        |> Seq.cache
+    member _.Header = header
+    member _.Data = data
+let RowDefinition = TypeDefinition.erasedType<float array> "Doxa.Aletheia.Provided" "Row"
+let MiniCsvDefinition = TypeDefinition.erasedType<obj> "Doxa.Aletheia.Provided" "MiniCsv"
+(*
+
+[<ReflectedDefinition(true)>]
+let MiniCsvParameters (filePath: string) =
+*)
+// TODO  figure out how to make the parameters for MiniCsv from the tutorial
+// TODO figure out how to create erased type measures
 
 module commonplace =
     let _namespace = VocabularyNamespace.personal "commonplace"

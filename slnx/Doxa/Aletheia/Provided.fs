@@ -162,7 +162,10 @@ type Property =
             isStatic = this.isStatic,
             indexParameters = indexParameters
         )
-
+type MeasureDefinition =
+    {
+        measureName: string
+    }
 
 type TypeDefinitionParameter<'ValueType> =
     { parameterName: string
@@ -270,7 +273,7 @@ and ErasedType =
       events: Event list
       interfaces: System.Type list
       nestedTypes: TypeDefinition list
-
+      measures: MeasureDefinition list
     }
 
 
@@ -1314,7 +1317,8 @@ module TypeDefinition =
           methods = List.empty
           events = List.empty
           interfaces = List.empty
-          nestedTypes = List.empty }
+          nestedTypes = List.empty
+          measures = List.empty }
         |> ErasedTypeDefinition
 
     let erasedNestedType<'BaseType> (namespaceName: string) (className: string) =

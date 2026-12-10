@@ -77,7 +77,7 @@ type AletheiaTypeProvider(config: Microsoft.FSharp.Core.CompilerServices.TypePro
         RegexDefinition
         |> TypeDefinition.staticProperty "typeName" typeName
         |> TypeDefinition.staticProperty "pattern" pattern
-        |> TypeDefinition.staticProperty "Regex" regex
+        |> TypeDefinition.erasedUnitConstructor regex
         |> TypeDefinition.staticProperty "GroupCount" (regex.GetGroupNames().Length - 1)
         |> TypeDefinition.nestedType MatchDefinition
 
