@@ -162,11 +162,111 @@ type Property =
             isStatic = this.isStatic,
             indexParameters = indexParameters
         )
-type MeasureDefinition =
-    {
-        measureName: string
-    }
+[<RequireQualifiedAccess>]
+type SIType  =
+    /// "The SI unit of electric current"
+    | ampere of Type
+    /// "The SI unit of activity referred to a radionuclide"
+    | becquerel of Type
+    /// "The SI unit of luminous intensity"
+    | candela of Type
+    /// "The SI unit of electric charge, amount of electricity"
+    | coulomb of Type
+    /// "The SI unit of capacitance"
+    | farad of Type
+    /// "The SI unit of absorbed dose"
+    | gray of Type
+    /// "The SI unit of inductance"
+    | henry of Type
+    /// "The SI unit of frequency"
+    | hertz of Type
+    /// "The SI unit of energy, work, amount of heat"
+    | joule of Type
+    /// "The SI unit of catalytic activity"
+    | katal of Type
+    /// "The SI unit of thermodynamic temperature"
+    | kelvin of Type
+    /// "The SI unit of mass"
+    | kilogram of Type
+    /// "The SI unit of luminous flux"
+    | lumen of Type
+    /// "The SI unit of illuminance"
+    | lux of Type
+    /// "The SI unit of length"
+    | meter of Type
+    /// "The SI unit of length"
+    | metre of Type
+    /// "The SI unit of amount of substance"
+    | mole of Type
+    /// "The SI unit of force"
+    | newton of Type
+    /// "The SI unit of electric resistance"
+    | ohm of Type
+    /// "The SI unit of pressure, stress"
+    | pascal of Type
+    /// "The SI unit of time"
+    | second of Type
+    /// "The SI unit of electric conductance"
+    | siemens of Type
+    /// "The SI unit of does equivalent"
+    | sievert of Type
+    /// "The SI unit of magnetic flux density"
+    | tesla of Type
+    /// "The SI unit of electric potential difference, electromotive force"
+    | volt of Type
+    /// "The SI unit of power, radiant flux"
+    | watt of Type
+    /// "The SI unit of magnetic flux"
+    | weber of Type
+    static member tryParse
+        (unitName: string, baseType: System.Type)
+        : SIType option =
 
+        Microsoft.FSharp.Reflection.FSharpType.GetUnionCases(
+            typeof<SIType>
+        )
+        |> Array.tryFind (fun unionCase ->
+
+            System.String.Equals(
+                unionCase.Name,
+                unitName,
+                System.StringComparison.OrdinalIgnoreCase
+            ))
+
+        |> Option.map (fun unionCase ->
+
+            Microsoft.FSharp.Reflection.FSharpValue.MakeUnion(
+                unionCase,
+                [| box baseType |]
+            )
+            |> unbox<SIType>)
+    member this.unitName =
+        Microsoft.FSharp.Reflection.FSharpValue.GetUnionFields(
+            this,
+            typeof<SIType>
+        )
+        |> fst
+        |> _.Name
+
+    member this.baseType =
+        Microsoft.FSharp.Reflection.FSharpValue.GetUnionFields(
+            this,
+            typeof<SIType>
+        )
+        |> snd
+        |> Array.exactlyOne
+        |> unbox<System.Type>
+
+    member this.measureType =
+        ProviderImplementation.ProvidedTypes.ProvidedMeasureBuilder.SI(
+            this.unitName
+        )
+
+    member this.materialize =
+        ProviderImplementation.ProvidedTypes.ProvidedMeasureBuilder.AnnotateType(
+            this.baseType,
+            [ this.measureType ]
+        )
 type TypeDefinitionParameter<'ValueType> =
     { parameterName: string
       parameterType: Type
@@ -273,7 +373,6 @@ and ErasedType =
       events: Event list
       interfaces: System.Type list
       nestedTypes: TypeDefinition list
-      measures: MeasureDefinition list
     }
 
 
@@ -436,51 +535,100 @@ type System.Reflection.Assembly with
                         isAbstract = erasedType.isAbstract,
                         isStruct = erasedType.isStruct
                     )
-
             let materializedNestedTypes =
                 erasedType.nestedTypes
-                |> List.map (fun nestedType -> nestedType, this.materializeType nestedType)
+                |> List.map (fun nestedType ->
+                    nestedType, this.materializeType nestedType)
 
+            providedType.AddMembers(
+                materializedNestedTypes |> List.map snd
+            )
 
-            let specializedMethods =
-                erasedType.specializedMethods
-                |> List.map (fun methodDefinition ->
+            let rec specializeType (originalType: System.Type) : System.Type =
+
+                match originalType with
+
+                | :? ProviderImplementation.ProvidedTypes.ProvidedTypeSymbol as symbolicType
+                    when symbolicType.IsFSharpUnitAnnotated
+                         || symbolicType.IsFSharpTypeAbbreviation ->
+
+                    originalType
+
+                | _ ->
 
                     let matchingNestedTypes =
                         materializedNestedTypes
                         |> List.filter (fun (nestedDefinition, _) ->
-                            nestedDefinition.baseType = methodDefinition.returnType)
+                            nestedDefinition.baseType = originalType)
 
                     match matchingNestedTypes with
-                    | [] -> methodDefinition
 
                     | [ _, materializedType ] ->
-                        { methodDefinition with
-                            returnType = materializedType :> System.Type }
+                        materializedType :> System.Type
 
-                    | _ -> invalidOp $"Multiple nested types match the return type of {methodDefinition.methodName}.")
+                    | [] when originalType.IsGenericType
+                              && not originalType.IsGenericTypeDefinition ->
+
+                        let genericArguments =
+                            originalType.GetGenericArguments()
+                            |> Array.toList
+
+                        let specializedArguments =
+                            genericArguments
+                            |> List.map specializeType
+
+                        if List.forall2
+                            (fun original specialized ->
+                                System.Object.ReferenceEquals(original, specialized))
+                            genericArguments
+                            specializedArguments then
+
+                            originalType
+
+                        else
+                            ProviderImplementation.ProvidedTypes.ProvidedTypeBuilder.MakeGenericType(
+                                originalType.GetGenericTypeDefinition(),
+                                specializedArguments
+                            )
+
+                    | [] ->
+                        originalType
+
+                    | _ ->
+                        invalidOp $"Multiple nested types match {originalType}."
+
+            let specializedProperties =
+                erasedType.properties
+                |> List.map (fun property ->
+                    { property with
+                        propertyType = specializeType property.propertyType })
+
+            let specializedMethods =
+                erasedType.specializedMethods
+                |> List.map (fun methodDefinition ->
+                    { methodDefinition with
+                        returnType = specializeType methodDefinition.returnType })
 
             erasedType.constructor
-            |> Option.iter (fun constructor -> providedType.AddMember(constructor.materialize))
+            |> Option.iter (fun constructor ->
+                providedType.AddMember(constructor.materialize))
 
             providedType.AddMembers(erasedType.fields |> List.map _.materialize)
 
             providedType.AddMembers(erasedType.constructorParameters |> List.map _.materialize)
 
-            providedType.AddMembers(erasedType.properties |> List.map _.materialize)
-
+            providedType.AddMembers(specializedProperties |> List.map _.materialize)
 
             providedType.AddMembers(erasedType.events |> List.map _.materialize)
+
             providedType.AddMembers(erasedType.methods |> List.map _.materialize)
 
-            erasedType.interfaces |> List.iter providedType.AddInterfaceImplementation
-
-            providedType.AddMembers(erasedType.nestedTypes |> List.map this.materializeType)
-
             providedType.AddMembers(specializedMethods |> List.map _.materialize)
-            providedType.AddMembers(materializedNestedTypes |> List.map snd)
-            providedType
 
+            erasedType.interfaces
+            |> List.iter providedType.AddInterfaceImplementation
+
+            providedType
 
     member this.materializeParameterizedType<'InstantiationType>
         ([<ReflectedDefinition(true)>] instantiationExpression: Expr<'InstantiationType>)
@@ -1318,7 +1466,7 @@ module TypeDefinition =
           events = List.empty
           interfaces = List.empty
           nestedTypes = List.empty
-          measures = List.empty }
+        }
         |> ErasedTypeDefinition
 
     let erasedNestedType<'BaseType> (namespaceName: string) (className: string) =
@@ -1374,6 +1522,24 @@ module TypeDefinition =
                 properties = property :: erasedType.properties }
             |> ErasedTypeDefinition
 
+    let instancePropertyWithType<'RepresentationType, 'PropertyType>
+        (propertyName: string)
+        (propertyType: System.Type)
+        (propertyGetter: Code<'RepresentationType -> 'PropertyType>)
+        (typeDefinition: TypeDefinition) =
+
+        match typeDefinition with
+        | ErasedTypeDefinition erasedType ->
+
+            let property =
+                Property.instanceNameValue propertyName propertyGetter
+
+            let typedProperty =
+                { property with propertyType = propertyType }
+
+            { erasedType with
+                properties = typedProperty :: erasedType.properties }
+            |> ErasedTypeDefinition
     let baseConstructor (parameters: Parameter list) (typeDefinition: TypeDefinition) =
 
         match typeDefinition with
@@ -1421,7 +1587,36 @@ module TypeDefinition =
                 constructor = Some constructor
                 constructorParameters = parameterProperties }
             |> ErasedTypeDefinition
+    let parameterlessConstructor<'RepresentationType>
+        (constructorExpression: Expr<'RepresentationType>)
+        (typeDefinition: TypeDefinition) =
 
+        match typeDefinition with
+        | ErasedTypeDefinition erasedType ->
+
+            if not (
+                erasedType.baseType.IsAssignableFrom(
+                    typeof<'RepresentationType>
+                )
+            ) then
+                invalidArg
+                    "constructorExpression"
+                    "The expression is incompatible with the erased type."
+
+            let constructor: ErasedConstructor =
+                {
+                    parameters = List.empty
+
+                    invokeCode =
+                        function
+                        | [] -> constructorExpression.Raw
+                        | _ -> invalidOp "Expected no constructor arguments."
+                }
+
+            { erasedType with
+                constructor = Some constructor
+                constructorParameters = List.empty }
+            |> ErasedTypeDefinition
     let erasedParameterizedConstructor (parameters: Parameter list) (typeDefinition: TypeDefinition) =
 
         match typeDefinition with

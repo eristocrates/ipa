@@ -1,7 +1,19 @@
 ﻿namespace Doxa.Aletheia.TypeProviderImplementation
-
+open System
+open System.IO
 open System.Text.RegularExpressions
 open Doxa.Aletheia.Provided
+type CsvFile(filename) =
+    // Cache the sequence of all data lines (all lines but the first)
+    let header = File.ReadAllLines(filename) |> Seq.item 0 |> _.Split(',')
+    let data =
+        seq {
+            for line in File.ReadAllLines(filename) |> Seq.skip 1 ->
+                line.Split(',') |> Array.map float
+        }
+        |> Seq.cache
+    member _.Header = header
+    member _.Data = data
 
 [<Microsoft.FSharp.Core.CompilerServices.TypeProvider>]
 type AletheiaTypeProvider(config: Microsoft.FSharp.Core.CompilerServices.TypeProviderConfig) as this =
@@ -81,13 +93,88 @@ type AletheiaTypeProvider(config: Microsoft.FSharp.Core.CompilerServices.TypePro
         |> TypeDefinition.staticProperty "GroupCount" (regex.GetGroupNames().Length - 1)
         |> TypeDefinition.nestedType MatchDefinition
 
+    let RowDefinition =
+        TypeDefinition.erasedType<float array>
+            namespaceName
+            "Row"
+
+    let MiniCsvDefinition =
+        TypeDefinition.erasedType<obj>
+            namespaceName
+            "MiniCsv"
+    [<ReflectedDefinition(true)>]
+    let MiniCsvParameters (fileName: string) =
+
+        let resolvedFilename =
+            Path.Combine(config.ResolutionFolder, fileName)
+
+        let headerLine =
+            File.ReadLines(resolvedFilename) |> Seq.head
+
+        let rowDefinition =
+
+            headerLine.Split(',')
+            |> Array.indexed
+            |> Array.fold
+                (fun typeDefinition (columnIndex, headerText) ->
+                        
+
+                    let headerMatch =
+                        Regex.Match(
+                            headerText.Trim().Trim('"').Trim(),
+                            @"^(?<field>.+) \((?<unit>.+)\)$"
+                        )
+
+                    let propertyName, propertyType =
+
+                        if headerMatch.Success then
+
+                            let fieldName =
+                                headerMatch.Groups["field"].Value.Trim()
+
+                            let unitName =
+                                headerMatch.Groups["unit"].Value.Trim()
+
+                            let measure =
+                                ProviderImplementation.ProvidedTypes.ProvidedMeasureBuilder.SI
+                                    unitName
+
+                            let measuredType =
+                                ProviderImplementation.ProvidedTypes.ProvidedMeasureBuilder.AnnotateType(
+                                    typeof<float>,
+                                    [ measure ]
+                                )
+
+                            fieldName, measuredType
+
+                        else
+                            headerText.Trim(), typeof<float>
+
+                    typeDefinition
+                    |> TypeDefinition.instancePropertyWithType
+                        propertyName
+                        propertyType
+                        (Code.quote(
+                            fun (row: float array) ->
+                                row[columnIndex]
+                        )))
+
+                RowDefinition
+
+        MiniCsvDefinition
+        |> TypeDefinition.nestedType rowDefinition
+        |> TypeDefinition.staticPropertyCode
+            "Data"
+            (Code.quote(CsvFile(fileName).Data))
     do
         this.AddNamespace(
             namespaceName,
             [ assembly.materializeType ProbeDefinition
               assembly.materializeType ConnectionDefinition
               assembly.materializeType Type10Definition
-              assembly.materializeParameterizedType RegexParameters RegexDefinition ]
+              assembly.materializeParameterizedType RegexParameters RegexDefinition
+              assembly.materializeParameterizedType MiniCsvParameters MiniCsvDefinition
+              ]
         )
 
 [<assembly: Microsoft.FSharp.Core.CompilerServices.TypeProviderAssembly>]
