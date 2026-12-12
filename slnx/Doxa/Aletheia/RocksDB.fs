@@ -4,14 +4,12 @@ open Doxa.Aletheia
 open Extensions.Span
 
 open Blake3
-open FSharp.NativeInterop
 open Humanizer
 open Microsoft.FSharp.Reflection
 open RocksDbSharp
 open System
 open System.Buffers.Binary
 open System.IO
-open System.Runtime.CompilerServices
 open System.Text
 
 type ColumnFamilies with
@@ -42,29 +40,72 @@ type ColumnFamily =
 
 
 
-type RocksDatabase =
-    | PrimaryRocksDatabase of RocksDb
-    | SecondaryRocksDatabase of RocksDb
+type RocksDatabase internal (database: RocksDb) =
 
-    member this.database =
-        match this with
-        | PrimaryRocksDatabase database -> database
-        | SecondaryRocksDatabase database -> database
+    member internal this.columnFamily(family: ColumnFamily) = database.GetColumnFamily(family.name)
 
-    member this.columnFamily(columnFamily: ColumnFamily) =
-        this.database.GetColumnFamily(columnFamily.name)
+    member this.tryGet(family: ColumnFamily, key: byte array) =
+        database.Get(ReadOnlySpan<byte>(key), this.columnFamily family) |> Option.ofObj
 
+    member this.tryText(family: ColumnFamily, key: byte array) =
+        this.tryGet (family, key) |> Option.map Encoding.UTF8.GetString
+
+    member this.hasKey(family: ColumnFamily, key: byte array) =
+        database.HasKey(ReadOnlySpan<byte>(key), this.columnFamily family)
+
+    member this.multiGet(keys: (ColumnFamily * byte array) array) =
+
+        let families, keys = Array.unzip keys
+
+        database.MultiGet(keys, families |> Array.map this.columnFamily)
 
     interface IDisposable with
-        member this.Dispose() = this.database.Dispose()
+        member this.Dispose() = database.Dispose()
 
 
+type PrimaryRocksDatabase internal (database: RocksDb) =
+    inherit RocksDatabase(database)
+
+    let _identityGate = obj ()
+
+    member internal this.identityGate = _identityGate
+
+    member internal this.put(family: ColumnFamily, key: byte array, value: byte array) =
+
+        database.Put(ReadOnlySpan<byte>(key), ReadOnlySpan<byte>(value), this.columnFamily family)
+
+    member internal this.remove(family: ColumnFamily, key: byte array) =
+        database.Remove(key, this.columnFamily family)
+
+    member internal this.write(entries: (ColumnFamily * byte array * byte array) list) =
+
+        use batch = new WriteBatch()
+
+        for family, key, value in entries do
+            batch.Put(ReadOnlySpan<byte>(key), ReadOnlySpan<byte>(value), this.columnFamily family)
+            |> ignore
+
+        database.Write(batch)
+
+
+type SecondaryRocksDatabase internal (database: RocksDb) =
+    inherit RocksDatabase(database)
+
+    member this.catchUpWithPrimary() = database.TryCatchUpWithPrimary()
 
 module RocksDatabase =
 
+    let private columnFamilies () =
+
+        let families = ColumnFamilies()
+
+        ColumnFamily.Names |> Array.iter families.add
+
+        families
+
     let primary (path: string) =
-        let columnFamilies = ColumnFamilies()
-        ColumnFamily.Names |> Array.iter columnFamilies.add
+
+        let primaryPath = Path.Combine(path, "Primary")
 
         let options =
             new DbOptions()
@@ -72,182 +113,207 @@ module RocksDatabase =
                 .SetCreateMissingColumnFamilies(true)
                 .IncreaseParallelism(Environment.ProcessorCount)
 
-        RocksDb.Open(options, Path.Combine(path, "Primary"), columnFamilies)
-        |> PrimaryRocksDatabase
+        let database = RocksDb.Open(options, primaryPath, columnFamilies ())
+
+        new PrimaryRocksDatabase(database)
 
     let secondary (path: string) =
-        let columnFamilies = ColumnFamilies()
-        ColumnFamily.Names |> Array.iter columnFamilies.add
+
+        let primaryPath = Path.Combine(path, "Primary")
+
+        let secondaryPath = Path.Combine(path, "Secondary", Guid.NewGuid().ToString("N"))
+
+        Directory.CreateDirectory(secondaryPath) |> ignore
 
         let options =
             new DbOptions()
-            |> _.SetCreateIfMissing(true)
-                .SetCreateMissingColumnFamilies(true)
-                .IncreaseParallelism(Environment.ProcessorCount)
+            |> _.SetCreateIfMissing(false).SetCreateMissingColumnFamilies(false).SetMaxOpenFiles(-1)
 
-        RocksDb.OpenAsSecondary(options, Path.Combine(path, "Primary"), Path.Combine(path, "Secondary"), columnFamilies)
-        |> SecondaryRocksDatabase
+        let database =
+            RocksDb.OpenAsSecondary(options, primaryPath, secondaryPath, columnFamilies ())
 
+        new SecondaryRocksDatabase(database)
+
+module Identity =
+
+    let private encodeIdentity (identity: uint64) =
+        let bytes = Array.zeroCreate<byte> 8
+        BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(), identity)
+        bytes
+
+    let private decodeIdentity (bytes: byte array) =
+
+        if bytes.Length <> 8 then
+            invalidOp "Invalid persisted identity."
+
+        BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan())
+
+    let private familyTag (family: ColumnFamily) =
+        match family with
+        | ColumnFamily.registeredNames -> 1uy
+        | ColumnFamily.iriPaths -> 2uy
+        | ColumnFamily.iriQueries -> 3uy
+        | ColumnFamily.iris -> 4uy
+        | ColumnFamily.literals -> 5uy
+        | _ -> invalidArg (nameof family) "Expected a structured identity family."
+
+    let private forwardKey (family: ColumnFamily) (hash: byte array) =
+
+        match family with
+        | ColumnFamily.lexicalForms -> hash
+
+        | _ -> Array.append [| familyTag family |] hash
+
+    let private reverseKey (family: ColumnFamily) (identity: uint64) =
+
+        match family with
+        | ColumnFamily.lexicalForms -> encodeIdentity identity
+
+        | _ -> Array.append [| 255uy; familyTag family |] (encodeIdentity identity)
+
+    let private counterKey (family: ColumnFamily) = Encoding.UTF8.GetBytes(family.idKey)
+
+    let private digest (source: byte array) =
+        let hash = Hasher.Hash(source.AsSpan())
+        hash.span.ToArray()
+
+    let tryFind (database: RocksDatabase) (family: ColumnFamily) (text: string) =
+
+        let hash = text |> Encoding.UTF8.GetBytes |> digest
+
+        let key = forwardKey family hash
+
+        database.tryGet (ColumnFamily.ids, key) |> Option.map decodeIdentity
+
+
+    let findExtant (database: RocksDatabase) (family: ColumnFamily) (text: string) =
+
+        tryFind database family text
+        |> Option.defaultWith (fun () -> invalidOp $"Unknown {family.name} identity: {text}")
+
+
+    let tryText (database: RocksDatabase) (family: ColumnFamily) (identity: uint64) =
+
+        let key = reverseKey family identity
+
+        match family with
+
+        | ColumnFamily.lexicalForms -> database.tryText (ColumnFamily.ids, key)
+
+        | _ ->
+            database.tryGet (ColumnFamily.ids, key)
+            |> Option.bind (fun hash -> database.tryText (family, hash))
+
+    let intern (database: PrimaryRocksDatabase) (family: ColumnFamily) (text: string) =
+
+        let source = Encoding.UTF8.GetBytes(text)
+        let hash = digest source
+        let lookupKey = forwardKey family hash
+
+        lock database.identityGate (fun () ->
+
+            match database.tryGet (ColumnFamily.ids, lookupKey) with
+
+            | Some existing -> decodeIdentity existing
+
+            | None ->
+
+                let counter = counterKey family
+
+                let identity =
+                    database.tryGet (ColumnFamily.ids, counter)
+                    |> Option.map decodeIdentity
+                    |> Option.defaultValue 0UL
+
+                if identity = UInt64.MaxValue then
+                    invalidOp $"Identity space exhausted: {family.name}"
+
+                let reverseValue =
+                    match family with
+                    | ColumnFamily.lexicalForms -> source
+                    | _ -> hash
+
+                database.write
+                    [ family, hash, source
+
+                      ColumnFamily.ids, lookupKey, encodeIdentity identity
+
+                      ColumnFamily.ids, reverseKey family identity, reverseValue
+
+                      ColumnFamily.ids, counter, encodeIdentity (identity + 1UL) ]
+
+                identity)
+
+// Access to the single authoritative RDF identity store. Connections are
+// established on demand, and the primary can only be opened explicitly.
 module rocksdb =
-    let primary = RocksDatabase.primary @"D:\Persistence\RocksDB"
-    let secondary = RocksDatabase.secondary @"D:\Persistence\RocksDB"
+    let private path = @"D:\Persistence\RocksDB"
+    let private connectionGate = obj ()
+    let private catchUpGate = obj ()
+    let mutable private primaryConnection: PrimaryRocksDatabase option = None
+    let mutable private secondaryConnection: SecondaryRocksDatabase option = None
 
-let lexicalForms = rocksdb.primary.columnFamily ColumnFamily.lexicalForms
-let ids = rocksdb.primary.columnFamily ColumnFamily.ids
+    let enableAuthoring () =
+        lock connectionGate (fun () ->
+            match primaryConnection with
+            | Some database -> database
+            | None ->
+                let database = RocksDatabase.primary path
+                try
+                    // Establish the empty lexical form before authoring any terms.
+                    Identity.intern database ColumnFamily.lexicalForms String.Empty |> ignore
+                    primaryConnection <- Some database
+                    database
+                with _ ->
+                    (database :> IDisposable).Dispose()
+                    reraise ())
 
-type ColumnFamily with
-    [<MethodImpl(MethodImplOptions.NoInlining)>]
-    member this.nextID() =
-        let key = this.idKey
-        let byteCount = Encoding.UTF8.GetByteCount(key)
+    let tryPrimary () =
+        lock connectionGate (fun () -> primaryConnection)
 
-        let buffer =
-            Span<byte>(NativePtr.stackalloc<byte> byteCount |> NativePtr.toVoidPtr, byteCount)
+    let primary () =
+        tryPrimary ()
+        |> Option.defaultWith (fun () ->
+            invalidOp "Authoring has not been enabled. Call rocksdb.enableAuthoring() in the primary-owning script.")
 
-        let written = Encoding.UTF8.GetBytes(key.AsSpan(), buffer)
+    let secondary () =
+        lock connectionGate (fun () ->
+            match secondaryConnection with
+            | Some database -> database
+            | None ->
+                let database = RocksDatabase.secondary path
+                secondaryConnection <- Some database
+                database)
 
-        let keyBytes: ReadOnlySpan<byte> = buffer.Slice(0, written)
+    let catchUpWithPrimary () =
+        let database = secondary ()
+        lock catchUpGate (fun () -> database.catchUpWithPrimary ())
 
-        match rocksdb.primary.database.Get(keyBytes, rocksdb.primary.columnFamily ColumnFamily.ids) with
-        | null -> 0UL
-        | bytes when bytes.Length = 8 -> BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan())
-        | _ -> invalidOp $"Invalid identity counter for {this.name}."
+    // Existing identities are append-only. Retry a missing identity after one
+    // refresh, rather than refreshing the secondary for every successful lookup.
+    let tryRead (lookup: RocksDatabase -> 'ValueType option) =
+        let database = secondary ()
+        match lookup database with
+        | Some value -> Some value
+        | None ->
+            lock catchUpGate (fun () -> database.catchUpWithPrimary ())
+            lookup database
 
+    // Call only after all operations using the primary have finished.
+    let closeAuthoring () =
+        lock connectionGate (fun () ->
+            match primaryConnection with
+            | None -> ()
+            | Some database ->
+                primaryConnection <- None
+                (database :> IDisposable).Dispose())
 
-type RocksDatabase with
+    // Call only after all operations using this secondary have finished.
+    let closeSecondary () =
+        lock connectionGate (fun () ->
+            match secondaryConnection with
+            | None -> ()
+            | Some database ->
+                secondaryConnection <- None
+                (database :> IDisposable).Dispose())
 
-    member this.put(key: string) =
-        fun (value: string) -> fun (columnFamily: ColumnFamilyHandle) -> this.database.Put(key, value, columnFamily)
-
-    member this.tryGet(key: string) =
-        fun (columnFamily: ColumnFamilyHandle) -> this.database.Get(key, columnFamily) |> Option.ofObj
-
-    member this.tryGet(key: Hash) =
-        fun (columnFamily: ColumnFamilyHandle) -> this.database.Get(key.span, columnFamily) |> Option.ofObj
-
-    member this.tryText(key: Hash) =
-        fun (columnFamily: ColumnFamilyHandle) ->
-            this.database.Get(key.span, columnFamily)
-            |> Option.ofObj
-            |> Option.map (fun utf8 -> Encoding.UTF8.GetString(utf8))
-
-    member this.hasKey(key: string) =
-        fun (columnFamily: ColumnFamilyHandle) ->
-
-            this.database.HasKey(key, columnFamily)
-
-    member this.hasKey(key: Hash) =
-        fun (columnFamily: ColumnFamilyHandle) -> this.database.HasKey(key.span, columnFamily)
-
-    member this.remove(key: string) =
-        fun (columnFamily: ColumnFamilyHandle) -> this.database.Remove(key, columnFamily)
-
-    member this.multiGet(keys: string array) =
-        fun (columnFamily: ColumnFamilyHandle) ->
-            let families = keys |> Array.map (fun _ -> columnFamily)
-            this.database.MultiGet(keys, families)
-
-    member this.multiGet(hashes: Hash array) =
-        fun (columnFamily: ColumnFamilyHandle) ->
-            let keys, families =
-                hashes
-                |> Array.map (fun hash -> hash.span.ToArray(), columnFamily)
-                |> Array.unzip
-
-            this.database.MultiGet(keys, families)
-
-    member this.multiGet(keyFamilies: array<string * ColumnFamily>) =
-        let keys, families = keyFamilies |> Array.unzip
-
-        this.database.MultiGet(keys, families |> Array.map this.columnFamily)
-        |> Array.filter (fun keyvalue -> keyvalue.Value <> null)
-
-
-
-[<MethodImpl(MethodImplOptions.NoInlining)>]
-let digest (text: string) (columnFamily: ColumnFamilyHandle) =
-
-    let lengthOfBytesToAllocate = Encoding.UTF8.GetByteCount(text)
-
-    let preAllocatedSpan =
-        Span<byte>(NativePtr.stackalloc<byte> lengthOfBytesToAllocate |> NativePtr.toVoidPtr, lengthOfBytesToAllocate)
-
-    let lengthOfBytesWritten = Encoding.UTF8.GetBytes(text.AsSpan(), preAllocatedSpan)
-
-    let utf8: ReadOnlySpan<byte> = preAllocatedSpan.Slice(0, lengthOfBytesWritten)
-
-    let hash = Hasher.Hash(utf8)
-
-    if rocksdb.primary.database.HasKey(hash.span, columnFamily) then
-        hash
-    else
-        rocksdb.primary.database.Put(hash.span, utf8, columnFamily)
-        hash
-
-let lexicalIdentityGate = obj ()
-
-let tryIntern (hash: Hash) =
-
-    lock lexicalIdentityGate (fun () ->
-
-        if not (rocksdb.primary.database.HasKey(hash.span, lexicalForms)) then
-            None
-        else
-            match rocksdb.primary.database.Get(hash.span, ids) with
-            | bytes when not (isNull bytes) -> BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan()) |> Some
-
-            | _ ->
-                let lexicalFormID = ColumnFamily.lexicalForms.nextID ()
-
-                if lexicalFormID = UInt64.MaxValue then
-                    invalidOp "lexicalFormID space exhausted."
-
-                let lexicalFormIDSpan =
-                    Span<byte>(NativePtr.stackalloc<byte> 8 |> NativePtr.toVoidPtr, 8)
-
-                let nextIDSpan = Span<byte>(NativePtr.stackalloc<byte> 8 |> NativePtr.toVoidPtr, 8)
-
-                BinaryPrimitives.WriteUInt64BigEndian(lexicalFormIDSpan, lexicalFormID)
-
-                BinaryPrimitives.WriteUInt64BigEndian(nextIDSpan, lexicalFormID + 1UL)
-
-                let lexicalFormIDKey: ReadOnlySpan<byte> = Span.op_Implicit lexicalFormIDSpan
-
-                let nextIDValue: ReadOnlySpan<byte> = Span.op_Implicit nextIDSpan
-
-                use batch = new WriteBatch()
-
-                batch.Put(hash.span, lexicalFormIDKey, ids) |> ignore
-
-                let lexicalFormValue = rocksdb.primary.database.Get(hash.span, lexicalForms)
-
-                batch.Put(lexicalFormIDKey, lexicalFormValue, ids) |> ignore
-
-                let nextIDText = ColumnFamily.lexicalForms.idKey
-
-                let lengthOfBytesToAllocate = Encoding.UTF8.GetByteCount(nextIDText)
-
-                let preAllocatedSpan =
-                    Span<byte>(
-                        NativePtr.stackalloc<byte> lengthOfBytesToAllocate |> NativePtr.toVoidPtr,
-                        lengthOfBytesToAllocate
-                    )
-
-                let lengthOfBytesWritten =
-                    Encoding.UTF8.GetBytes(nextIDText.AsSpan(), preAllocatedSpan)
-
-                let nextIDKey: ReadOnlySpan<byte> = preAllocatedSpan.Slice(0, lengthOfBytesWritten)
-
-                batch.Put(nextIDKey, nextIDValue, ids) |> ignore
-
-                rocksdb.primary.database.Write(batch)
-
-                Some lexicalFormID)
-
-[<MethodImpl(MethodImplOptions.NoInlining)>]
-let digestIntern (text: string) (columnFamily: ColumnFamilyHandle) =
-    let hash = columnFamily |> digest text
-    let id = tryIntern hash |> Option.get
-    hash, id
-
-let nilHash, nilID = lexicalForms |> digestIntern String.Empty

@@ -8,11 +8,19 @@ open Persistence.RocksID
 
 open ResourceDescriptionFramework.Terms
 open ResourceDescriptionFramework.Terms.VocabularyNamespace
+open Doxa.Aletheia
+open Persistence.RocksDB
+open Persistence.RocksID
+
+open ResourceDescriptionFramework.Terms
+open ResourceDescriptionFramework.Terms.VocabularyNamespace
+
 
 fsi.AddPrintTransformer<Iri>(fun iri ->
-    iri.lexicalForm,
+    iri.curie,
     box
         {|
+           _0'VocabularyNamespace = iri.vocabularyNamespace
            // AbemptyPath = iri.AbemptyPath
            // AbsolutePath = iri.AbsolutePath
            // Authority = iri.Authority
@@ -50,11 +58,16 @@ fsi.AddPrintTransformer<Iri>(fun iri ->
 
 
 fsi.AddPrinter<StaticTypedLiteral<_>>(fun typedLiteral ->
-    match
-        rocksdb.secondary.tryText typedLiteral.literal.lexicalFormID, Iri.tryText typedLiteral.datatype.Iri.IriID
-    with
-    | Some lexicalForm, Some iri -> sprintf "\"%s\"^^<%s>" lexicalForm iri
-    | _, _ -> sprintf "%A" typedLiteral)
+    if typedLiteral.datatype.Iri.vocabularyNamespace.IsSome then 
+            sprintf
+                "\"%s\"^^%s"
+                typedLiteral.literal.lexicalForm
+                typedLiteral.datatype.Iri.curie
+        else 
+            sprintf
+                "\"%s\"^^<%s>"
+                typedLiteral.literal.lexicalForm
+                typedLiteral.datatype.Iri.lexicalForm)
 
 
 fsi.AddPrinter<VocabularyNamespace>(fun vocabNamespace ->

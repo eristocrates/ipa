@@ -52,6 +52,49 @@ open VDS.RDF.Nodes
 open NLanguageTag
 
 
+// The RDF interface uses the single authoritative store. Identity operations
+// themselves remain explicit in RocksID.
+let private tryLexicalText (identity: uint64<lexicalFormID>) =
+    rocksdb.tryRead (fun database -> Lexical.form.tryText database identity)
+
+let private lexicalText (identity: uint64<lexicalFormID>) =
+    tryLexicalText identity
+    |> Option.defaultWith (fun () -> invalidOp $"Unknown lexical identity: {UMX.untag identity}")
+
+let private optionalLexicalText (identity: uint64<lexicalFormID> option) =
+    identity |> Option.map lexicalText
+
+let private componentText (family: ColumnFamily) (identity: uint64) =
+    rocksdb.tryRead (fun database -> Identity.tryText database family identity)
+
+let private tryIriText (identity: uint64<iriID>) =
+    componentText ColumnFamily.iris (UMX.untag identity)
+let private ensureIdentity
+    (family: ColumnFamily)
+    (text: string)
+    : uint64 =
+
+    match rocksdb.tryPrimary() with
+    | Some database ->
+        Identity.intern database family text
+
+    | None ->
+        rocksdb.tryRead (fun database ->
+            Identity.tryFind database family text)
+        |> Option.defaultWith (fun () ->
+            invalidOp
+                $"Unknown {family.name} identity: {text}. Authoring is not enabled.")
+let private ensureLexicalIdentity
+    (text: string)
+    : uint64<lexicalFormID> =
+
+    ensureIdentity ColumnFamily.lexicalForms text
+    |> Unsafe.cast
+// Predefined namespace prefixes must also be resolvable in seeded read-only
+// environments, since the vocabulary modules contain eager value bindings.
+
+let private ensureNamespacePrefix (prefix: string) =
+    ensureLexicalIdentity prefix
 type LanguageTag with
     member this.identity = this.ToString().ToLowerInvariant()
 
@@ -67,7 +110,7 @@ type InitialTextDirection =
 
     member this.identity = this.ToString().ToLowerInvariant()
 
-[<Struct>]
+[<Struct; CustomEquality; CustomComparison>]
 type Iri =
     { IriID: uint64<iriID>
       vocabularyNamespace: VocabularyNamespace option
@@ -85,7 +128,186 @@ type Iri =
 
     }
 
-    member this.lexicalForm = Iri.tryText this.IriID |> Option.get
+    member this.lexicalForm = tryIriText this.IriID |> Option.get
+
+
+    member this.Scheme = tryLexicalText this.SchemeID |> Option.get
+
+    member this.UserInfo = optionalLexicalText this.UserInfoID
+
+    member this.Port = optionalLexicalText this.PortID
+
+    member this.IPLiteral = optionalLexicalText this.IPLiteralID
+
+    member this.IPvFuture = optionalLexicalText this.IPvFutureID
+
+    member this.IPv6Address = optionalLexicalText this.IPv6AddressID
+
+    member this.IPv4Address = optionalLexicalText this.IPv4AddressID
+
+    member this.Fragment = optionalLexicalText this.FragmentID
+
+    member this.DomainName =
+        this.RegisteredNameID
+        |> Option.bind (fun id -> componentText ColumnFamily.registeredNames (UMX.untag id))
+
+    member this.RegisteredNameLabels =
+        this.DomainName
+        |> Option.map (fun name -> name.Split([| '.' |], StringSplitOptions.None))
+
+    member this.HostID: HostID option =
+        match this.IPLiteralID, this.IPv4AddressID, this.RegisteredNameID with
+        | Some id, None, None -> Some(IPLiteralHost id)
+
+        | None, Some id, None -> Some(IPv4AddressHost id)
+
+        | None, None, Some id -> Some(RegisteredNameHost id)
+
+        | None, None, None -> None
+
+        | _ -> invalidOp "An IRI host has multiple grammatical alternatives."
+
+    member this.Host =
+        match this.HostID with
+        | Some(IPLiteralHost id) -> Some(lexicalText id)
+
+        | Some(IPv4AddressHost id) -> Some(lexicalText id)
+
+        | Some(RegisteredNameHost _) -> this.DomainName
+
+        | None -> None
+
+    member this.AuthorityID: AuthorityID option =
+        match this.HostID with
+        | None -> None
+
+        | Some hostID ->
+            Some
+                { UserInfoID = this.UserInfoID
+                  HostID = hostID
+                  PortID = this.PortID }
+
+    member this.Authority =
+        match this.AuthorityID with
+        | None -> None
+
+        | Some authority ->
+            let host =
+                match this.Host with
+                | Some value -> value
+                | None -> invalidOp "Missing authority host."
+
+            let userInfo =
+                match authority.UserInfoID with
+                | Some id -> lexicalText id + "@"
+                | None -> String.Empty
+
+            let port =
+                match authority.PortID with
+                | Some id -> ":" + lexicalText id
+                | None -> String.Empty
+
+            Some(userInfo + host + port)
+
+    member this.PathValue =
+        componentText ColumnFamily.iriPaths (UMX.untag this.PathID)
+        |> Option.defaultWith (fun () -> invalidOp "Unknown IRI path identity.")
+        |> (IriPath.fromStoredText (rocksdb.secondary ()))
+
+    member this.PathKind = this.PathValue.Kind
+
+    member this.PathSegmentIDs = this.PathValue.SegmentIDs
+
+    member this.PathSegments = IriPath.segments (rocksdb.secondary ()) this.PathValue
+
+    member this.Path = IriPath.reconstruct (rocksdb.secondary ()) this.PathValue
+
+    member this.AbemptyPath =
+        if this.PathKind = IriPath.Kind.Abempty then
+            Some this.Path
+        else
+            None
+
+    member this.AbsolutePath =
+        if this.PathKind = IriPath.Kind.Absolute then
+            Some this.Path
+        else
+            None
+
+    member this.RootlessPath =
+        if this.PathKind = IriPath.Kind.Rootless then
+            Some this.Path
+        else
+            None
+
+    member this.EmptyPath =
+        if this.PathKind = IriPath.Kind.Empty then
+            Some this.Path
+        else
+            None
+
+    member this.Query =
+        this.QueryID
+        |> Option.bind (fun id -> componentText ColumnFamily.iriQueries (UMX.untag id))
+
+    member this.QueryParameters = this.Query |> Option.map IriQuery.decodedParameters
+
+    member this.RegisteredName =
+        match this.RegisteredNameID with
+        | None -> None
+
+        | Some id ->
+            componentText ColumnFamily.registeredNames (UMX.untag id)
+            |> Option.map (RegisteredName.fromStoredText (rocksdb.secondary ()))
+
+    member this.PublicSuffixLabels =
+        match this.RegisteredName with
+        | Some registeredName ->
+            match registeredName |> (RegisteredName.publicSuffixLabelIDs (rocksdb.secondary ())) with
+            | Some labelIDs -> labelIDs |> Array.choose tryLexicalText
+            | None -> [||]
+        | None -> [||]
+
+    member this.RegistrableLabelID =
+        this.RegisteredName |> Option.bind (RegisteredName.registrableLabelID (rocksdb.secondary ()))
+
+    member this.RegistrableLabel =
+        this.RegistrableLabelID |> Option.bind (fun id -> tryLexicalText id)
+
+    member this.SubdomainLabels =
+        match this.RegisteredName with
+        | Some registeredName ->
+            match registeredName |> (RegisteredName.subdomainLabelIDs (rocksdb.secondary ())) with
+            | Some labelIDs -> labelIDs |> Array.choose tryLexicalText
+            | None -> [||]
+        | None -> [||]
+
+    member this.Protocol = this.Scheme + ":"
+    member this.Search = this.Query |> Option.map (fun queryString -> "?" + queryString)
+
+    member this.Hash =
+        this.Fragment |> Option.map (fun fragmentString -> "#" + fragmentString)
+
+    member this.Origin = $"{this.Protocol}//{defaultArg this.Host String.Empty}"
+
+    member this.OriginID =
+        this.SchemeID, this.IPLiteralID, this.IPv4AddressID, this.RegisteredNameID
+
+    member this.LocalPart =
+        match this.Fragment with
+        | Some fragment -> fragment
+        | None -> this.PathSegments |> Array.tryLast |> Option.defaultValue String.Empty
+
+    member this.localName =
+        match this.vocabularyNamespace with
+        | Some vocabularyNamespace -> this.lexicalForm[vocabularyNamespace.namespaceName.Length ..]
+        | None -> this.LocalPart
+
+    member this.curie = 
+        match this.vocabularyNamespace with 
+        | Some vocabularyNamespace -> $"{vocabularyNamespace.namespacePrefix}:{this.LocalPart}"
+        | None -> this.lexicalForm
+
     member this.identity = this.lexicalForm
 
 
@@ -136,85 +358,93 @@ type Iri =
     static member get(iriID: uint64<iriID>) : Iri =
 
         let source =
-            Iri.tryText iriID
+            tryIriText iriID
             |> Option.defaultWith (fun () -> invalidArg (nameof iriID) "Unknown IRI identity.")
 
-        // Iri.tryText has already caught the secondary up with the primary.
+        // The complete IRI identity is published after its constituents.
+        let database = rocksdb.secondary ()
         let context = Iri.parseContext source
 
         Iri.fromContext (
             iriID,
             context,
-            Lexical.form.findExtant,
-            RegisteredName.findExtant,
-            IriPath.findExtant,
-            IriQuery.findExtant
+            Lexical.form.findExtant database,
+            RegisteredName.findExtant database,
+            IriPath.findExtant database,
+            IriQuery.findExtant database
         )
 
     static member parser(text: string) : Iri =
-        let context = Iri.parseContext text
+        match rocksdb.tryPrimary () with
+        | None ->
+            // Read-only consumers can resolve an already seeded IRI, but can
+            // never implicitly open a primary or allocate an identity.
+            let iriID: uint64<iriID> =
+                rocksdb.tryRead (fun database -> Identity.tryFind database ColumnFamily.iris text)
+                |> Option.defaultWith (fun () -> invalidOp $"IRI has not been seeded: {text}")
+                |> Unsafe.cast
 
-        let pathKind, pathText =
-            match context.tryAbemptyPath, context.tryAbsolutePath, context.tryRootlessPath, context.tryEmptyPath with
-            | Some node, None, None, None -> IriPath.Kind.Abempty, node.LexicalForm
+            Iri.get iriID
 
-            | None, Some node, None, None -> IriPath.Kind.Absolute, node.LexicalForm
+        | Some database ->
+            let context = Iri.parseContext text
 
-            | None, None, Some node, None -> IriPath.Kind.Rootless, node.LexicalForm
+            let pathKind, pathText =
+                match context.tryAbemptyPath, context.tryAbsolutePath, context.tryRootlessPath, context.tryEmptyPath with
+                | Some node, None, None, None -> IriPath.Kind.Abempty, node.LexicalForm
 
-            | None, None, None, Some node -> IriPath.Kind.Empty, node.LexicalForm
+                | None, Some node, None, None -> IriPath.Kind.Absolute, node.LexicalForm
 
-            | _ -> invalidArg (nameof context) "Expected exactly one IRI path alternative."
+                | None, None, Some node, None -> IriPath.Kind.Rootless, node.LexicalForm
 
-        let schemeID = Lexical.form.intern context.Scheme.LexicalForm
+                | None, None, None, Some node -> IriPath.Kind.Empty, node.LexicalForm
 
+                | _ -> invalidArg (nameof context) "Expected exactly one IRI path alternative."
 
-        let registeredNameID =
-            context.tryRegisteredName
-            |> Option.map (fun node -> RegisteredName.intern node.LexicalForm)
-
-        let pathID = IriPath.intern (pathKind, pathText)
+            let schemeID = Lexical.form.intern database context.Scheme.LexicalForm
 
 
-        let queryID =
-            context.tryQuery |> Option.map (fun node -> IriQuery.intern node.LexicalForm)
+            let registeredNameID =
+                context.tryRegisteredName
+                |> Option.map (fun node -> RegisteredName.intern database node.LexicalForm)
 
-        let userInfoID = Iri.optionalContext Lexical.form.intern context.tryUserInfo
+            let pathID = IriPath.intern database (pathKind, pathText)
 
-        let portID = Iri.optionalContext Lexical.form.intern context.tryPort
 
-        let ipLiteralID = Iri.optionalContext Lexical.form.intern context.tryIPLiteral
+            let queryID =
+                context.tryQuery |> Option.map (fun node -> IriQuery.intern database node.LexicalForm)
 
-        let ipvFutureID = Iri.optionalContext Lexical.form.intern context.tryIPvFuture
+            let userInfoID = Iri.optionalContext (Lexical.form.intern database) context.tryUserInfo
 
-        let ipv6AddressID = Iri.optionalContext Lexical.form.intern context.tryIPv6Address
+            let portID = Iri.optionalContext (Lexical.form.intern database) context.tryPort
 
-        let ipv4AddressID = Iri.optionalContext Lexical.form.intern context.tryIPv4Address
+            let ipLiteralID = Iri.optionalContext (Lexical.form.intern database) context.tryIPLiteral
 
-        let fragmentID = Iri.optionalContext Lexical.form.intern context.tryFragment
-        // Assign the complete IRI identity only after its
-        // constituent identities have been established.
-        let iriID: uint64<iriID> =
-            let id = ComplexID.intern ColumnFamily.iris text
+            let ipvFutureID = Iri.optionalContext (Lexical.form.intern database) context.tryIPvFuture
 
-            if id > uint64 UInt64.MaxValue then
-                invalidOp "IRI identity exceeds the UInt64 range."
+            let ipv6AddressID = Iri.optionalContext (Lexical.form.intern database) context.tryIPv6Address
 
-            id |> uint64 |> Unsafe.cast
+            let ipv4AddressID = Iri.optionalContext (Lexical.form.intern database) context.tryIPv4Address
 
-        { IriID = iriID
-          vocabularyNamespace = None
-          SchemeID = schemeID
-          UserInfoID = userInfoID
-          RegisteredNameID = registeredNameID
-          PathID = pathID
-          PortID = portID
-          IPLiteralID = ipLiteralID
-          IPvFutureID = ipvFutureID
-          IPv6AddressID = ipv6AddressID
-          IPv4AddressID = ipv4AddressID
-          QueryID = queryID
-          FragmentID = fragmentID }
+            let fragmentID = Iri.optionalContext (Lexical.form.intern database) context.tryFragment
+            // Assign the complete IRI identity only after its
+            // constituent identities have been established.
+            let iriID: uint64<iriID> =
+                Identity.intern database ColumnFamily.iris text |> Unsafe.cast
+
+            { IriID = iriID
+              vocabularyNamespace = None
+              SchemeID = schemeID
+              UserInfoID = userInfoID
+              RegisteredNameID = registeredNameID
+              PathID = pathID
+              PortID = portID
+              IPLiteralID = ipLiteralID
+              IPvFutureID = ipvFutureID
+              IPv6AddressID = ipv6AddressID
+              IPv4AddressID = ipv4AddressID
+              QueryID = queryID
+              FragmentID = fragmentID }
 
     member this.asSubject = IriSubject this
     member this.asPredicate = IriPredicate this
@@ -222,21 +452,33 @@ type Iri =
     member this.asRdfTerm = IriTerm this |> BasicRdfTerm
 
     static member (^^)((lexicalForm: string), (iri: Iri)) =
-        let literal =
-            { lexicalFormID = Lexical.form.intern lexicalForm
-              datatype = iri.IriID
-              language = nilForm
-              ltr = None }
+        Literal.datatyped lexicalForm iri
+    override this.Equals(other: obj) =
+        match other with
+        | :? Iri as other ->
+            this.IriID = other.IriID
+        | _ ->
+            false
 
-        Literal.intern literal |> ignore
-        literal
+    override this.GetHashCode() =
+        this.IriID.GetHashCode()
 
+    interface System.IComparable with
+        member this.CompareTo(other: obj) =
+            match other with
+            | :? Iri as other ->
+                compare this.IriID other.IriID
+            | null ->
+                1
+            | _ ->
+                invalidArg
+                    (nameof other)
+                    "An IRI can only be compared with another IRI."
 and [<Struct>] VocabularyNamespace =
     { prefixID: uint64<lexicalFormID>
       namespaceIri: Iri }
-
-    member this.namespacePrefix = rocksdb.secondary.tryText this.prefixID |> Option.get
-    member this.namespaceName = this.namespaceIri.lexicalForm
+    member this.namespacePrefix = tryLexicalText this.prefixID |> Option.get
+    member this.namespaceName : string = this.namespaceIri.lexicalForm
 
     member this.prefix(localName: string) =
         let vocabularyTerm = Iri.parser (this.namespaceName + localName)
@@ -249,8 +491,17 @@ and [<Struct>] VocabularyNamespace =
 
     static member PREFIX(prefix: string) =
         fun (iriString: string) ->
-            { prefixID = Lexical.form.intern prefix
-              namespaceIri = Iri.parser iriString }
+            let vocabularyNamespace = 
+                { prefixID = ensureNamespacePrefix prefix
+                  namespaceIri = Iri.parser iriString }
+            {
+                vocabularyNamespace with 
+                    namespaceIri = 
+                        {
+                            vocabularyNamespace.namespaceIri with 
+                                vocabularyNamespace = Some vocabularyNamespace
+                        }
+            }
 
     static member xsd = VocabularyNamespace.PREFIX "xsd" "http://www.w3.org/2001/XMLSchema#"
 
@@ -278,21 +529,14 @@ and Datatype<[<Measure>] 'Datatype> =
         { _datatypeIri: DatatypeIri }
 
     member this.Iri = this._datatypeIri.Iri
+    static member (^^)
+        ((lexicalForm: string), (datatype: Datatype<'Datatype>))
+        : StaticTypedLiteral<'Datatype> =
 
-    static member (^^)((lexicalForm: System.String), (datatype: Datatype<'Datatype>)) : StaticTypedLiteral<'Datatype> =
-        let literal =
-            { lexicalFormID = Lexical.form.intern lexicalForm
-              datatype = datatype._datatypeIri.IriID
-              language = nilForm
-              ltr = None }
-
-        Literal.intern literal |> ignore
-
-        { literal = literal
-
-
-
-          datatype = datatype }
+        {
+            literal = Literal.datatyped lexicalForm datatype.Iri
+            datatype = datatype
+        }
 
 and NamedIndividual =
     | NamedIndividualIri of Iri
@@ -319,13 +563,15 @@ and [<Struct>] Literal =
       datatype: uint64<iriID>
       language: uint64<lexicalFormID>
       ltr: bool option }
-
+    static member private persist(literal: Literal) : Literal =
+        Literal.intern literal |> ignore
+        literal
     member this.asObject = LiteralObject this |> BasicNormativeObject
     member this.asRdfTerm = LiteralTerm this |> BasicRdfTerm
     member this.datatypeIri = Iri.get this.datatype
-    member this.lexicalForm = rocksdb.secondary.tryText this.lexicalFormID |> Option.get
+    member this.lexicalForm = tryLexicalText this.lexicalFormID |> Option.get
 
-    member this.languageTag = rocksdb.secondary.tryText this.language |> Option.get
+    member this.languageTag = tryLexicalText this.language |> Option.get
     member this.tryLanguageTag = Option.ofNullOrWhiteSpace this.languageTag
 
     member this.tryBaseDirection =
@@ -350,47 +596,62 @@ and [<Struct>] Literal =
         | _, _ -> false
 
     static member tryText(literalID: uint64<literalID>) =
-        rocksdb.secondary.database.TryCatchUpWithPrimary()
-        rocksdb.secondary.tryComponentText (ColumnFamily.literals, uint64 (UMX.untag literalID))
+        componentText ColumnFamily.literals (UMX.untag literalID)
 
     static member map(source: Literal) =
         fun (mapping: string -> string) -> mapping source.lexicalForm
 
-    static member plain(literalValue: string) =
-        {
-
-          lexicalFormID = Lexical.form.intern literalValue
-          datatype = VocabularyNamespace.xsd.datatype "string" |> _.IriID
-          language = nilForm
-          ltr = None }
-
     static member datatyped(literalValue: string) =
         fun (datatypeIri: Iri) ->
             {
+                lexicalFormID = ensureLexicalIdentity literalValue
+                datatype = datatypeIri.IriID
+                language = ensureLexicalIdentity String.Empty
+                ltr = None
+            }
+            |> Literal.persist
 
-              lexicalFormID = Lexical.form.intern literalValue
-              datatype = datatypeIri.IriID
-              language = nilForm
-              ltr = None }
+
+    static member plain(literalValue: string) =
+        Iri.parser "http://www.w3.org/2001/XMLSchema#string"
+        |> Literal.datatyped literalValue
+
 
     static member langString(lexicalForm: string) =
         fun (languageTag: string) ->
             {
+                lexicalFormID = ensureLexicalIdentity lexicalForm
 
-              lexicalFormID = Lexical.form.intern lexicalForm
-              datatype = VocabularyNamespace.rdf.datatype "langString" |> _.IriID
-              language = Lexical.form.intern languageTag
-              ltr = None }
+                datatype =
+                    VocabularyNamespace.rdf.datatype "langString"
+                    |> _.IriID
+
+                language =
+                    languageTag.ToLowerInvariant()
+                    |> ensureLexicalIdentity
+
+                ltr = None
+            }
+            |> Literal.persist
+
 
     static member dirLangString(lexicalForm: string) =
         fun (languageTag: string) ->
             fun (baseDirection: InitialTextDirection) ->
                 {
+                    lexicalFormID = ensureLexicalIdentity lexicalForm
 
-                  lexicalFormID = Lexical.form.intern lexicalForm
-                  datatype = VocabularyNamespace.rdf.datatype "dirLangString" |> _.IriID
-                  language = Lexical.form.intern languageTag
-                  ltr = Some baseDirection.IsLtr }
+                    datatype =
+                        VocabularyNamespace.rdf.datatype "dirLangString"
+                        |> _.IriID
+
+                    language =
+                        languageTag.ToLowerInvariant()
+                        |> ensureLexicalIdentity
+
+                    ltr = Some baseDirection.IsLtr
+                }
+                |> Literal.persist
 
     static member xsd'string(literalValue: string) =
         Iri.parser "http://www.w3.org/2001/XMLSchema#string"
@@ -399,7 +660,7 @@ and [<Struct>] Literal =
     static member xsd'nonNegativeInteger(value: uint32) =
         let literalValue = string value
 
-        Iri.parser $"http://www.w3.org/2001/XMLSchema#boolean"
+        Iri.parser $"http://www.w3.org/2001/XMLSchema#nonNegativeInteger"
         |> Literal.datatyped literalValue
 
     static member xsd'boolean(value: bool) =
@@ -546,8 +807,8 @@ and [<Struct>] Literal =
         let identityText =
             $"{UMX.untag literal.lexicalFormID}:{UMX.untag literal.datatype}:{UMX.untag literal.language}:{direction}"
 
-        ComplexID.intern ColumnFamily.literals identityText |> uint64 |> Unsafe.cast
-
+        ensureIdentity ColumnFamily.literals identityText
+        |> Unsafe.cast
 and [<CustomEquality; CustomComparison>] BNode =
 
     { guid: Guid
@@ -757,8 +1018,8 @@ and NormativeTriple =
     member this.isPropositionFormMarker =
         match this.normativeSubject, this.normativePredicate, this.normativeObject with
         | BNodeSubject _, IriPredicate predicate, BasicNormativeObject(IriObject objectIri) when
-            predicate = Iri.parser "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
-            && objectIri = Iri.parser "http://www.w3.org/1999/02/22-rdf-syntax-ns#PropositionForm"
+            predicate.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+            && objectIri.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#PropositionForm"
             ->
             true
         | _ -> false
@@ -1107,12 +1368,12 @@ and RdfTerm =
 
         match term.asRdfTerm with
         | BasicRdfTerm(LiteralTerm literal) ->
-            set
-                [ VocabularyNamespace.xsd.prefix "integer"
-                  VocabularyNamespace.xsd.prefix "decimal"
-                  VocabularyNamespace.xsd.prefix "float"
-                  VocabularyNamespace.xsd.prefix "double" ]
-            |> _.Contains(literal.datatypeIri)
+            match literal.datatypeIri.lexicalForm with
+            | "http://www.w3.org/2001/XMLSchema#integer"
+            | "http://www.w3.org/2001/XMLSchema#decimal"
+            | "http://www.w3.org/2001/XMLSchema#float"
+            | "http://www.w3.org/2001/XMLSchema#double" -> true
+            | _ -> false
         | _ -> false
 
     static member STR(iri: Iri) = iri.identity
@@ -1127,8 +1388,8 @@ and RdfTerm =
 
     static member STRDT((lexicalForm: string), (datatypeIri: DatatypeIri)) =
         if
-            datatypeIri = VocabularyNamespace.rdf.datatype "langString"
-            || datatypeIri = VocabularyNamespace.rdf.datatype "dirLangString"
+            datatypeIri.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+            || datatypeIri.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString"
         then
             invalidArg
                 "datatypeIri"
@@ -1235,7 +1496,7 @@ and RdfTerm =
             let argumentsHaveCommonLanguageTag =
                 arguments
                 |> Array.forall (fun argument ->
-                    argument.language <> nilForm && argument.language = arguments[0].language)
+                    argument.language <> nilForm (rocksdb.primary ()) && argument.language = arguments[0].language)
 
             let argumentsHaveCommonBaseDirection =
                 arguments
@@ -1561,180 +1822,6 @@ and GraphName =
         | IriSubject iri -> iri.lexicalForm
         | BNodeSubject bnode -> bnode.identity
 
-type Iri with
-
-    member this.Scheme = rocksdb.secondary.tryText this.SchemeID |> Option.get
-
-    member this.UserInfo = optionalLexicalText this.UserInfoID
-
-    member this.Port = optionalLexicalText this.PortID
-
-    member this.IPLiteral = optionalLexicalText this.IPLiteralID
-
-    member this.IPvFuture = optionalLexicalText this.IPvFutureID
-
-    member this.IPv6Address = optionalLexicalText this.IPv6AddressID
-
-    member this.IPv4Address = optionalLexicalText this.IPv4AddressID
-
-    member this.Fragment = optionalLexicalText this.FragmentID
-
-    member this.DomainName =
-        this.RegisteredNameID
-        |> Option.bind (fun id -> componentText ColumnFamily.registeredNames (UMX.untag id))
-
-    member this.RegisteredNameLabels =
-        this.DomainName
-        |> Option.map (fun name -> name.Split([| '.' |], StringSplitOptions.None))
-
-    member this.HostID: HostID option =
-        match this.IPLiteralID, this.IPv4AddressID, this.RegisteredNameID with
-        | Some id, None, None -> Some(IPLiteralHost id)
-
-        | None, Some id, None -> Some(IPv4AddressHost id)
-
-        | None, None, Some id -> Some(RegisteredNameHost id)
-
-        | None, None, None -> None
-
-        | _ -> invalidOp "An IRI host has multiple grammatical alternatives."
-
-    member this.Host =
-        match this.HostID with
-        | Some(IPLiteralHost id) -> Some(lexicalText id)
-
-        | Some(IPv4AddressHost id) -> Some(lexicalText id)
-
-        | Some(RegisteredNameHost _) -> this.DomainName
-
-        | None -> None
-
-    member this.AuthorityID: AuthorityID option =
-        match this.HostID with
-        | None -> None
-
-        | Some hostID ->
-            Some
-                { UserInfoID = this.UserInfoID
-                  HostID = hostID
-                  PortID = this.PortID }
-
-    member this.Authority =
-        match this.AuthorityID with
-        | None -> None
-
-        | Some authority ->
-            let host =
-                match this.Host with
-                | Some value -> value
-                | None -> invalidOp "Missing authority host."
-
-            let userInfo =
-                match authority.UserInfoID with
-                | Some id -> lexicalText id + "@"
-                | None -> String.Empty
-
-            let port =
-                match authority.PortID with
-                | Some id -> ":" + lexicalText id
-                | None -> String.Empty
-
-            Some(userInfo + host + port)
-
-    member this.PathValue =
-        rocksdb.secondary.tryComponentText (ColumnFamily.iriPaths, uint64 (UMX.untag this.PathID))
-        |> Option.defaultWith (fun () -> invalidOp "Unknown IRI path identity.")
-        |> IriPath.fromStoredText
-
-    member this.PathKind = this.PathValue.Kind
-
-    member this.PathSegmentIDs = this.PathValue.SegmentIDs
-
-    member this.PathSegments = IriPath.segments this.PathValue
-
-    member this.Path = IriPath.reconstruct this.PathValue
-
-    member this.AbemptyPath =
-        if this.PathKind = IriPath.Kind.Abempty then
-            Some this.Path
-        else
-            None
-
-    member this.AbsolutePath =
-        if this.PathKind = IriPath.Kind.Absolute then
-            Some this.Path
-        else
-            None
-
-    member this.RootlessPath =
-        if this.PathKind = IriPath.Kind.Rootless then
-            Some this.Path
-        else
-            None
-
-    member this.EmptyPath =
-        if this.PathKind = IriPath.Kind.Empty then
-            Some this.Path
-        else
-            None
-
-    member this.Query =
-        this.QueryID
-        |> Option.bind (fun id -> componentText ColumnFamily.iriQueries (UMX.untag id))
-
-    member this.QueryParameters = this.Query |> Option.map IriQuery.decodedParameters
-
-    member this.LocalPart =
-        match this.Fragment with
-        | Some fragment -> fragment
-        | None -> this.PathSegments |> Array.tryLast |> Option.defaultValue String.Empty
-
-    member this.localName =
-        match this.vocabularyNamespace with
-        | Some vocabularyNamespace -> this.lexicalForm[vocabularyNamespace.namespaceName.Length ..]
-        | None -> this.LocalPart
-
-    member this.RegisteredName =
-        match this.RegisteredNameID with
-        | None -> None
-
-        | Some id ->
-            rocksdb.secondary.tryComponentText (ColumnFamily.registeredNames, uint64 (UMX.untag id))
-            |> Option.map RegisteredName.fromStoredText
-
-    member this.PublicSuffixLabels =
-        match this.RegisteredName with
-        | Some registeredName ->
-            match registeredName |> RegisteredName.publicSuffixLabelIDs with
-            | Some labelIDs -> labelIDs |> Array.choose rocksdb.secondary.tryText
-            | None -> [||]
-        | None -> [||]
-
-    member this.RegistrableLabelID =
-        this.RegisteredName |> Option.bind RegisteredName.registrableLabelID
-
-    member this.RegistrableLabel =
-        this.RegistrableLabelID |> Option.bind (fun id -> rocksdb.secondary.tryText id)
-
-    member this.SubdomainLabels =
-        match this.RegisteredName with
-        | Some registeredName ->
-            match registeredName |> RegisteredName.subdomainLabelIDs with
-            | Some labelIDs -> labelIDs |> Array.choose rocksdb.secondary.tryText
-            | None -> [||]
-        | None -> [||]
-
-    member this.Protocol = this.Scheme + ":"
-    member this.Search = this.Query |> Option.map (fun queryString -> "?" + queryString)
-
-    member this.Hash =
-        this.Fragment |> Option.map (fun fragmentString -> "#" + fragmentString)
-
-    member this.Origin = $"{this.Protocol}//{defaultArg this.Host String.Empty}"
-
-    member this.OriginID =
-        this.SchemeID, this.IPLiteralID, this.IPv4AddressID, this.RegisteredNameID
-
 
 
 module Literal =
@@ -1755,7 +1842,14 @@ module Literal =
 
         | _ -> failwith $"Invalid literal identity: {identityText}"
 
+    let tryGet (identity: uint64<literalID>) : Literal option =
+        Literal.tryText identity
+        |> Option.map fromStoredText
 
+    let get (identity: uint64<literalID>) : Literal =
+        tryGet identity
+        |> Option.defaultWith (fun () ->
+            invalidArg (nameof identity) "Unknown literal identity.")
 
 type IriStringCollector() =
     inherit BaseRdfHandler()
@@ -2756,90 +2850,95 @@ type JsonElement with
         document.RootElement.Clone()
 
 type RDFSharp.Model.RDFNamespace with
-    static member toVocabulary(rdfNamespace: RDFSharp.Model.RDFNamespace) =
+    static member toVocabularyNamespace(rdfNamespace: RDFSharp.Model.RDFNamespace) =
         VocabularyNamespace.PREFIX rdfNamespace.NamespacePrefix rdfNamespace.NamespaceUri.OriginalString
 
     member this.NamespaceIri = iriref this.NamespaceUri.OriginalString
 
-type RDFSharp.Model.RDFNamespaceRegister with
+type VocabularyNamespace with
+    static member ofRDFNamespace(rdfNamespace: RDFSharp.Model.RDFNamespace) =
+        VocabularyNamespace.PREFIX rdfNamespace.NamespacePrefix rdfNamespace.NamespaceUri.OriginalString
+
     static member tryFindIri(iri: Iri) =
-        match
-            RDFSharp.Model.RDFNamespaceRegister.GetByUri(iri.lexicalForm, false)
-            |> Option.ofObj
-        with
-        | Some rdfNamespace -> Some rdfNamespace
-        | None ->
+        let maybeNamespace = 
             match
-                RDFSharp.Model.RDFNamespaceRegister.GetByUri(iri.lexicalForm, true)
+                RDFSharp.Model.RDFNamespaceRegister.GetByUri(iri.lexicalForm, false)
                 |> Option.ofObj
             with
             | Some rdfNamespace -> Some rdfNamespace
-            | None -> None
+            | None ->
+                match
+                    RDFSharp.Model.RDFNamespaceRegister.GetByUri(iri.lexicalForm, true)
+                    |> Option.ofObj
+                with
+                | Some rdfNamespace -> Some rdfNamespace
+                | None -> None
+        maybeNamespace |> Option.map VocabularyNamespace.ofRDFNamespace
 
     static member findIri(iri: Iri) =
-        RDFSharp.Model.RDFNamespaceRegister.tryFindIri iri |> Option.get
+        VocabularyNamespace.tryFindIri iri |> Option.get
 
     static member tryFindPrefix(prefix: string) =
-        match RDFSharp.Model.RDFNamespaceRegister.GetByPrefix(prefix, false) |> Option.ofObj with
-        | Some rdfNamespace -> Some rdfNamespace
-        | None ->
-            match RDFSharp.Model.RDFNamespaceRegister.GetByPrefix(prefix, true) |> Option.ofObj with
-            | Some rdfNamespace -> Some rdfNamespace
-            | None -> None
+        let maybeNamespace = 
 
+            match RDFSharp.Model.RDFNamespaceRegister.GetByPrefix(prefix, false) |> Option.ofObj with
+            | Some rdfNamespace -> Some rdfNamespace
+            | None ->
+                match RDFSharp.Model.RDFNamespaceRegister.GetByPrefix(prefix, true) |> Option.ofObj with
+                | Some rdfNamespace -> Some rdfNamespace
+                | None -> None
+
+        maybeNamespace |> Option.map VocabularyNamespace.ofRDFNamespace
     static member findPrefix(prefix: string) =
-        RDFSharp.Model.RDFNamespaceRegister.tryFindPrefix prefix |> Option.get
+        VocabularyNamespace.tryFindPrefix prefix |> Option.get
 
     static member tryAddNamespace(rdfNamespace: RDFSharp.Model.RDFNamespace) =
+
         RDFSharp.Model.RDFNamespaceRegister.AddNamespace rdfNamespace
 
-        match RDFSharp.Model.RDFNamespaceRegister.tryFindIri rdfNamespace.NamespaceIri with
+        match VocabularyNamespace.tryFindIri rdfNamespace.NamespaceIri with
         | Some registeredNamespace when
-            registeredNamespace.NamespacePrefix = rdfNamespace.NamespacePrefix
-            && registeredNamespace.NamespaceUri = rdfNamespace.NamespaceUri
+            registeredNamespace.namespacePrefix = rdfNamespace.NamespacePrefix
+            && registeredNamespace.namespaceIri.lexicalForm = rdfNamespace.NamespaceUri.OriginalString
             ->
             Ok registeredNamespace
         | _ ->
             match
-                RDFSharp.Model.RDFNamespaceRegister.tryFindIri rdfNamespace.NamespaceIri,
-                RDFSharp.Model.RDFNamespaceRegister.tryFindPrefix rdfNamespace.NamespacePrefix
+                VocabularyNamespace.tryFindIri rdfNamespace.NamespaceIri,
+                VocabularyNamespace.tryFindPrefix rdfNamespace.NamespacePrefix
             with
             | Some iriCollision, _ -> Error iriCollision
             | _, Some prefixCollision -> Error prefixCollision
-            | _, _ -> Error rdfNamespace
+            | _, _ -> Error (VocabularyNamespace.ofRDFNamespace rdfNamespace)
 
     static member tryAddPrefix((namespacePrefix: string), (namespaceIri: Iri), (dereferenceIri: Iri)) =
         let rdfNamespace =
             RDFSharp.Model.RDFNamespace(namespacePrefix, namespaceIri.lexicalForm)
 
         rdfNamespace.SetDereferenceUri(Uri dereferenceIri.lexicalForm)
-        |> RDFSharp.Model.RDFNamespaceRegister.tryAddNamespace
+        |> VocabularyNamespace.tryAddNamespace
 
     static member tryAddPrefix((namespacePrefix: string), (namespaceIri: Iri)) =
         RDFSharp.Model.RDFNamespace(namespacePrefix, namespaceIri.lexicalForm)
-        |> RDFSharp.Model.RDFNamespaceRegister.tryAddNamespace
+        |> VocabularyNamespace.tryAddNamespace
 
     static member ensurePrefix((namespacePrefix: string), (namespaceIri: Iri), (dereferenceIri: Iri)) =
         RDFSharp.Model.RDFNamespaceRegister.RemoveByUri namespaceIri.lexicalForm
         RDFSharp.Model.RDFNamespaceRegister.RemoveByPrefix namespacePrefix
 
-        RDFSharp.Model.RDFNamespaceRegister.tryAddPrefix (namespacePrefix, namespaceIri, dereferenceIri)
+        VocabularyNamespace.tryAddPrefix (namespacePrefix, namespaceIri, dereferenceIri)
         |> Result.get
 
     static member ensurePrefix((namespacePrefix: string), (namespaceIri: Iri)) =
         RDFSharp.Model.RDFNamespaceRegister.RemoveByUri namespaceIri.lexicalForm
         RDFSharp.Model.RDFNamespaceRegister.RemoveByPrefix namespacePrefix
 
-        RDFSharp.Model.RDFNamespaceRegister.tryAddPrefix (namespacePrefix, namespaceIri)
+        VocabularyNamespace.tryAddPrefix (namespacePrefix, namespaceIri)
         |> Result.get
 
-type VocabularyNamespace with
-    static member ofRDFNamespace(rdfNamespace: RDFSharp.Model.RDFNamespace) =
-        VocabularyNamespace.PREFIX rdfNamespace.NamespacePrefix rdfNamespace.NamespaceUri.OriginalString
-
     static member ensurePrefix((namespacePrefix: string), (namespaceName: string)) =
-        RDFSharp.Model.RDFNamespaceRegister.ensurePrefix (namespacePrefix, iriref namespaceName)
-        |> VocabularyNamespace.ofRDFNamespace
+        VocabularyNamespace.ensurePrefix (namespacePrefix, iriref namespaceName)
+
 
     static member personal(namespacePrefix: string) =
         VocabularyNamespace.ensurePrefix (namespacePrefix, $"https://eristocrates.dev/ontology/{namespacePrefix}/")
@@ -2874,13 +2973,16 @@ type NTriples =
 
         $"<{result.ToString()}>"
 
-    static member BLANK_NODE_LABEL(bnode: BNode) = $"_:{bnode.identity}"
 
+    static member BLANK_NODE_LABEL(bnode: BNode) =
+        match bnode.localIdentifier with
+        | Some identifier -> $"_:{identifier}"
+        | None -> $"_:{bnode.identity}"
     static member STRING_LITERAL_QUOTE(literal: Literal) =
         let result = StringBuilder()
 
         result.Append('"') |> ignore
-        let lexicalForm = Literal.intern literal |> Literal.tryText |> Option.get
+        let lexicalForm = literal.lexicalForm
 
         for rune in lexicalForm.EnumerateRunes() do
             match rune.Value with
@@ -2895,7 +2997,7 @@ type NTriples =
         result.ToString()
 
     static member LANG_DIR(literal: Literal) =
-        let languageTag = rocksdb.secondary.tryText literal.language |> Option.get
+        let languageTag = tryLexicalText literal.language |> Option.get
 
         match literal.ltr with
         | Some leftToRight ->
@@ -2904,13 +3006,19 @@ type NTriples =
 
             $"@{languageTag}--{baseDirection}"
         | None -> $"@{languageTag}"
-
     static member literal(literal: Literal) =
-        match Iri.tryText literal.datatype with
-        | Some "http://www.w3.org/2001/XMLSchema#string" -> NTriples.STRING_LITERAL_QUOTE literal
-        | Some "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString" ->
+        match tryIriText literal.datatype with
+
+        | Some "http://www.w3.org/2001/XMLSchema#string" ->
+            NTriples.STRING_LITERAL_QUOTE literal
+
+        | Some "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+        | Some "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString" ->
+
             $"{NTriples.STRING_LITERAL_QUOTE literal}{NTriples.LANG_DIR literal}"
-        | datatype -> $"{NTriples.STRING_LITERAL_QUOTE literal}^^{NTriples.IRIREF(Iri.get literal.datatype)}"
+
+        | _ ->
+            $"{NTriples.STRING_LITERAL_QUOTE literal}^^{NTriples.IRIREF(Iri.get literal.datatype)}"
 
     static member subject(normativeSubject: NormativeSubject) =
         match normativeSubject with
@@ -3005,35 +3113,29 @@ and Turtle =
     static member literal(literal: Literal) =
         match literal with
         | booleanLiteral when
-            iriref $"http://www.w3.org/2001/XMLSchema#boolean"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/2001/XMLSchema#boolean"
             ->
             literal.lexicalForm
         | intLiteral when
-            iriref $"http://www.w3.org/2001/XMLSchema#int"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/2001/XMLSchema#int"
             ->
             literal.lexicalForm
         | decimalLiteral when
-            iriref $"http://www.w3.org/2001/XMLSchema#decimal"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/2001/XMLSchema#decimal"
             && literal.lexicalForm.Contains(".")
             ->
             literal.lexicalForm
         | doubleLiteral when
-            iriref $"http://www.w3.org/2001/XMLSchema#double"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/2001/XMLSchema#double"
             && literal.lexicalForm.Contains(".")
             ->
             literal.lexicalForm
         | stringLiteral when
-            iriref $"http://www.w3.org/2001/XMLSchema#string"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/2001/XMLSchema#string"
             ->
             NTriples.STRING_LITERAL_QUOTE literal
         | languageString when
-            iriref $"http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
-            |> RdfTerm.sameTerm literal.datatypeIri
+            literal.datatypeIri.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
             ->
             $"{NTriples.STRING_LITERAL_QUOTE literal}{NTriples.LANG_DIR literal}"
         | typedLiteral -> $"{NTriples.STRING_LITERAL_QUOTE literal}^^{Turtle.iri typedLiteral.datatypeIri}"
@@ -3043,16 +3145,12 @@ and Turtle =
         | IriSubject iri -> Turtle.iri iri
         | BNodeSubject bnode -> Turtle.BLANK_NODE_LABEL bnode
 
-    static member BLANK_NODE_LABEL(bnode: BNode) =
-        match bnode.localIdentifier with
-        | Some identifier -> $"_:{identifier}"
-        | None -> $"_:{bnode.identity}"
+    static member BLANK_NODE_LABEL(bnode: BNode) = NTriples.BLANK_NODE_LABEL bnode
 
     static member verb(normativePredicate: NormativePredicate) =
         match normativePredicate with
         | IriPredicate iri when
-            iriref $"http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
-            |> RdfTerm.sameTerm iri
+            iri.lexicalForm = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
             ->
             "a"
         | IriPredicate iri -> Turtle.iri iri

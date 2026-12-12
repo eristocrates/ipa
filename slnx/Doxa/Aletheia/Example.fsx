@@ -102,19 +102,25 @@ phoneNumber.prefix
 
 
 
+rocksdb.catchUpWithPrimary()
+
+
+// rocksdb.enableAuthoring()
+
 module commonplace =
     let _namespace = VocabularyNamespace.personal "commonplace"
-// let quotedNamespace = CodeQuotation.lift commonplace._namespace
+
 module dbug =
     let _namespace = VocabularyNamespace.personal "dbug"
     let Alice = _namespace.prefix "Alice" |> NamedIndividualIri
     let knows = _namespace.prefix "knows" |> IriPredicate
     let Bob = _namespace.prefix "Bob" |> NamedIndividualIri
-
 let blank = 
     AnonymousIndividualBNode {
-        BNode.Mint("dbug") with localIdentifier = Some "blank"
+        BNode.Mint("dbug") with localIdentifier = Some "someone"
     }
+
+
 let trueBool = "true" ^^ xsd.boolean
 let trueString = "true" ^^ xsd.string
 

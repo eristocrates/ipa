@@ -3,150 +3,17 @@ module Doxa.Aletheia.Persistence.RocksID
 
 open Doxa.Aletheia
 open Doxa.Aletheia.UnitsOfMeasure
-open Extensions.Span
 open Extensions.PublicSuffix
 open Extensions.Antlr
 open Persistence.RocksDB
 
 
 open Antlr4.Runtime
-open Blake3
-open FSharp.NativeInterop
 open GCore.Antlr.Grammers.Iri
 open Nager.PublicSuffix
-open RocksDbSharp
 open System
-open System.Buffers.Binary
-open System.Runtime.CompilerServices
 open System.Text
 
-
-module ComplexID =
-
-    let componentIdentityGate = obj ()
-
-    [<MethodImpl(MethodImplOptions.NoInlining)>]
-    let intern (family: ColumnFamily) (text: string) : uint64 =
-
-        let familyTag =
-            match family with
-            | ColumnFamily.registeredNames -> 1uy
-            | ColumnFamily.iriPaths -> 2uy
-            | ColumnFamily.iriQueries -> 3uy
-            | ColumnFamily.iris -> 4uy
-            | ColumnFamily.literals -> 5uy
-            | _ -> invalidArg (nameof family) "Expected a structured component family."
-
-        let handle = rocksdb.primary.columnFamily family
-        let hash = handle |> digest text
-        let ids = rocksdb.primary.columnFamily ColumnFamily.ids
-
-        System.Threading.Monitor.Enter(componentIdentityGate)
-
-        try
-            let lookupBuffer =
-                Span<byte>(NativePtr.stackalloc<byte> 33 |> NativePtr.toVoidPtr, 33)
-
-            lookupBuffer.[0] <- familyTag
-            hash.span.CopyTo(lookupBuffer.Slice(1))
-
-            let lookupKey: ReadOnlySpan<byte> = lookupBuffer
-
-            match rocksdb.primary.database.Get(lookupKey, ids) with
-            | existing when not (isNull existing) ->
-                if existing.Length <> 8 then
-                    invalidOp "Invalid component identity."
-
-                BinaryPrimitives.ReadUInt64BigEndian(existing.AsSpan())
-
-            | _ ->
-                let id = family.nextID ()
-
-                if id > uint64 UInt64.MaxValue then
-                    invalidOp "Identity exceeds the UInt64 range."
-
-                let idBytes = Span<byte>(NativePtr.stackalloc<byte> 8 |> NativePtr.toVoidPtr, 8)
-
-                let nextBytes = Span<byte>(NativePtr.stackalloc<byte> 8 |> NativePtr.toVoidPtr, 8)
-
-                BinaryPrimitives.WriteUInt64BigEndian(idBytes, id)
-                BinaryPrimitives.WriteUInt64BigEndian(nextBytes, id + 1UL)
-
-                let counterName = family.idKey
-                let counterLength = Encoding.UTF8.GetByteCount(counterName)
-
-                let counterBuffer =
-                    Span<byte>(NativePtr.stackalloc<byte> counterLength |> NativePtr.toVoidPtr, counterLength)
-
-                let written = Encoding.UTF8.GetBytes(counterName.AsSpan(), counterBuffer)
-
-                let counterKey: ReadOnlySpan<byte> = counterBuffer.Slice(0, written)
-
-                // Enables future ID -> Hash -> stored source retrieval.
-                let reverseKey =
-                    Span<byte>(NativePtr.stackalloc<byte> 10 |> NativePtr.toVoidPtr, 10)
-
-                reverseKey.[0] <- 255uy
-                reverseKey.[1] <- familyTag
-
-                BinaryPrimitives.WriteUInt64BigEndian(reverseKey.Slice(2), id)
-
-                let idValue: ReadOnlySpan<byte> = idBytes
-                let nextValue: ReadOnlySpan<byte> = nextBytes
-                let reverseLookupKey: ReadOnlySpan<byte> = reverseKey
-
-                use batch = new WriteBatch()
-
-                batch.Put(lookupKey, idValue, ids) |> ignore
-                batch.Put(counterKey, nextValue, ids) |> ignore
-                batch.Put(reverseLookupKey, hash.span, ids) |> ignore
-
-                rocksdb.primary.database.Write(batch)
-                id
-
-        finally
-            System.Threading.Monitor.Exit(componentIdentityGate)
-
-    [<MethodImpl(MethodImplOptions.NoInlining)>]
-    let findExtant (family: ColumnFamily) (source: string) : uint64 =
-
-        let familyTag =
-            match family with
-            | ColumnFamily.registeredNames -> 1uy
-            | ColumnFamily.iriPaths -> 2uy
-            | ColumnFamily.iriQueries -> 3uy
-            | ColumnFamily.iris -> 4uy
-            | ColumnFamily.literals -> 5uy
-            | _ -> invalidArg (nameof family) "Expected a structured identity family."
-
-        let byteCount = Encoding.UTF8.GetByteCount(source)
-
-        let buffer =
-            Span<byte>(NativePtr.stackalloc<byte> (max 1 byteCount) |> NativePtr.toVoidPtr, byteCount)
-
-        let written = Encoding.UTF8.GetBytes(source.AsSpan(), buffer)
-        let hash = Hasher.Hash(buffer.Slice(0, written))
-
-        let lookupBuffer =
-            Span<byte>(NativePtr.stackalloc<byte> 33 |> NativePtr.toVoidPtr, 33)
-
-        lookupBuffer.[0] <- familyTag
-        hash.span.CopyTo(lookupBuffer.Slice(1))
-
-        let lookupKey: ReadOnlySpan<byte> = lookupBuffer
-
-        let storedID =
-            rocksdb.secondary.database.Get(lookupKey, rocksdb.secondary.columnFamily ColumnFamily.ids)
-
-        if isNull storedID || storedID.Length <> 8 then
-            invalidOp $"No existing {family.name} identity for: {source}"
-
-        let id = BinaryPrimitives.ReadUInt64BigEndian(storedID.AsSpan())
-
-        if id > uint64 UInt64.MaxValue then
-            invalidOp "Stored identity exceeds the UInt64 range."
-
-        uint64 id
 
 [<Measure>]
 type lexicalFormID
@@ -159,38 +26,17 @@ module Lexical =
 
     module form =
 
-        let intern (text: string) : uint64<lexicalFormID> =
-            let _, id = lexicalForms |> digestIntern text
+        let intern (database: PrimaryRocksDatabase) (text: string) : uint64<lexicalFormID> =
 
-            if id > uint64 UInt64.MaxValue then
-                invalidOp "Lexical identity exceeds the UInt64 range."
+            Identity.intern database ColumnFamily.lexicalForms text |> Unsafe.cast
 
-            id |> uint64 |> Unsafe.cast
+        let findExtant (database: RocksDatabase) (text: string) : uint64<lexicalFormID> =
 
-        [<MethodImpl(MethodImplOptions.NoInlining)>]
-        let findExtant (text: string) : uint64<lexicalFormID> =
+            Identity.findExtant database ColumnFamily.lexicalForms text |> Unsafe.cast
 
-            let byteCount = Encoding.UTF8.GetByteCount(text)
+        let tryText (database: RocksDatabase) (identity: uint64<lexicalFormID>) =
 
-            let buffer =
-                Span<byte>(NativePtr.stackalloc<byte> (max 1 byteCount) |> NativePtr.toVoidPtr, byteCount)
-
-            let written = Encoding.UTF8.GetBytes(text.AsSpan(), buffer)
-
-            let hash = Hasher.Hash(buffer.Slice(0, written))
-
-            let storedID =
-                rocksdb.secondary.database.Get(hash.span, rocksdb.secondary.columnFamily ColumnFamily.ids)
-
-            if isNull storedID || storedID.Length <> 8 then
-                invalidOp $"Lexical form has no persisted identity: {text}"
-
-            let id = BinaryPrimitives.ReadUInt64BigEndian(storedID.AsSpan())
-
-            if id > uint64 UInt64.MaxValue then
-                invalidOp "Lexical identity exceeds the UInt64 range."
-
-            id |> uint64 |> Unsafe.cast
+            Identity.tryText database ColumnFamily.lexicalForms (UMX.untag identity)
 
     [<Measure>]
     type utf8 =
@@ -201,52 +47,9 @@ module Lexical =
             UMX.untag value |> Encoding.UTF8.GetBytes |> Unsafe.cast
 
 
-let nilForm: uint64<lexicalFormID> = Unsafe.cast nilID
+let nilForm (database: RocksDatabase) : uint64<lexicalFormID> =
+    Lexical.form.findExtant database String.Empty
 
-
-type RocksDatabase with
-    member this.tryText(keyID: uint64<lexicalFormID>) =
-        rocksdb.secondary.database.TryCatchUpWithPrimary()
-        let key = Span<byte>(NativePtr.stackalloc<byte> 8 |> NativePtr.toVoidPtr, 8)
-        BinaryPrimitives.WriteUInt64BigEndian(key, uint64 keyID)
-
-        this.database.Get(key, rocksdb.secondary.columnFamily ColumnFamily.ids)
-        |> Option.ofObj
-        |> Option.map (fun utf8 -> Encoding.UTF8.GetString(utf8))
-
-    [<MethodImpl(MethodImplOptions.NoInlining)>]
-    member this.tryComponentText(family: ColumnFamily, id: uint64) : string option =
-
-        let familyTag =
-            match family with
-            | ColumnFamily.registeredNames -> 1uy
-            | ColumnFamily.iriPaths -> 2uy
-            | ColumnFamily.iriQueries -> 3uy
-            | ColumnFamily.iris -> 4uy
-            | ColumnFamily.literals -> 5uy
-            | _ -> invalidArg (nameof family) $"{family.name} is not a structured component family."
-
-        let reverseKey =
-            Span<byte>(NativePtr.stackalloc<byte> 10 |> NativePtr.toVoidPtr, 10)
-
-        reverseKey.[0] <- 255uy
-        reverseKey.[1] <- familyTag
-
-        BinaryPrimitives.WriteUInt64BigEndian(reverseKey.Slice(2), id)
-
-        let reverseKeyBytes: ReadOnlySpan<byte> = Span.op_Implicit reverseKey
-
-        let idsHandle = this.columnFamily ColumnFamily.ids
-
-        match this.database.Get(reverseKeyBytes, idsHandle) with
-        | null -> None
-
-        | hashBytes when hashBytes.Length = 32 ->
-            this.database.Get(hashBytes.AsSpan(), this.columnFamily family)
-            |> Option.ofObj
-            |> Option.map Encoding.UTF8.GetString
-
-        | _ -> invalidOp "Invalid stored component hash."
 
 [<Measure>]
 type registeredNameID
@@ -259,14 +62,13 @@ module RegisteredName =
         { LabelIDs: uint64<lexicalFormID>[]
           PublicSuffixLabelCount: int option }
 
-    let intern (rawRegisteredName: string) : uint64<registeredNameID> =
+    let intern (database: PrimaryRocksDatabase) (rawRegisteredName: string) : uint64<registeredNameID> =
 
         rawRegisteredName.Split([| '.' |], StringSplitOptions.None)
-        |> Array.iter (Lexical.form.intern >> ignore)
+        |> Array.iter (Lexical.form.intern database >> ignore)
 
-        let id = ComplexID.intern ColumnFamily.registeredNames rawRegisteredName
-
-        id |> uint64 |> Unsafe.cast
+        Identity.intern database ColumnFamily.registeredNames rawRegisteredName
+        |> Unsafe.cast
 
     let private tryPublicSuffixLabelCount
         (parser: Nager.PublicSuffix.IDomainParser)
@@ -326,32 +128,32 @@ module RegisteredName =
 
                         if matches then Some count else None
 
-    let fromStoredText (rawRegisteredName: string) : Value =
+    let fromStoredText (database: RocksDatabase) (rawRegisteredName: string) : Value =
         let rawLabels = rawRegisteredName.Split([| '.' |], StringSplitOptions.None)
 
-        { LabelIDs = rawLabels |> Array.map Lexical.form.findExtant
+        { LabelIDs = rawLabels |> Array.map (Lexical.form.findExtant database)
 
           PublicSuffixLabelCount = tryPublicSuffixLabelCount DomainInfo.parser rawLabels }
 
-    let private meaningfulCount (value: Value) =
+    let private meaningfulCount (database: RocksDatabase) (value: Value) =
         let n = value.LabelIDs.Length
 
-        if n > 1 && value.LabelIDs.[n - 1] = 0UL<lexicalFormID> then
+        if n > 1 && value.LabelIDs.[n - 1] = nilForm database then
             n - 1
         else
             n
 
-    let publicSuffixLabelIDs (value: Value) =
+    let publicSuffixLabelIDs (database: RocksDatabase) (value: Value) =
         match value.PublicSuffixLabelCount with
-        | Some count when count > 0 && count <= meaningfulCount value ->
-            let ending = meaningfulCount value
+        | Some count when count > 0 && count <= meaningfulCount database value ->
+            let ending = meaningfulCount database value
             Some value.LabelIDs.[ending - count .. ending - 1]
         | _ -> None
 
-    let registrableLabelID (value: Value) =
+    let registrableLabelID (database: RocksDatabase) (value: Value) =
         match value.PublicSuffixLabelCount with
         | Some count when count > 0 ->
-            let position = meaningfulCount value - count - 1
+            let position = meaningfulCount database value - count - 1
 
             if position >= 0 then
                 Some value.LabelIDs.[position]
@@ -359,10 +161,10 @@ module RegisteredName =
                 None
         | _ -> None
 
-    let subdomainLabelIDs (value: Value) =
+    let subdomainLabelIDs (database: RocksDatabase) (value: Value) =
         match value.PublicSuffixLabelCount with
         | Some count when count > 0 ->
-            let registrablePosition = meaningfulCount value - count - 1
+            let registrablePosition = meaningfulCount database value - count - 1
 
             if registrablePosition >= 0 then
                 Some value.LabelIDs.[0 .. registrablePosition - 1]
@@ -370,8 +172,8 @@ module RegisteredName =
                 None
         | _ -> None
 
-    let findExtant (text: string) : uint64<registeredNameID> =
-        ComplexID.findExtant ColumnFamily.registeredNames text |> Unsafe.cast
+    let findExtant (database: RocksDatabase) (text: string) : uint64<registeredNameID> =
+        Identity.findExtant database ColumnFamily.registeredNames text |> Unsafe.cast
 
 [<Measure>]
 type iriPathID
@@ -461,37 +263,36 @@ module IriPath =
 
         kind, identityText.Substring(2)
 
-    let fromStoredText (identityText: string) : Value =
+    let fromStoredText (database: RocksDatabase) (identityText: string) : Value =
 
         let kind, rawPath = parseIdentityText identityText
 
         { Kind = kind
 
-          SegmentIDs = splitSegments kind rawPath |> Array.map Lexical.form.findExtant }
+          SegmentIDs = splitSegments kind rawPath |> Array.map (Lexical.form.findExtant database) }
 
-    let fromText (kind: Kind) (text: string) : Value =
+    let fromText (database: PrimaryRocksDatabase) (kind: Kind) (text: string) : Value =
         { Kind = kind
-          SegmentIDs = splitSegments kind text |> Array.map Lexical.form.intern }
+          SegmentIDs = splitSegments kind text |> Array.map (Lexical.form.intern database) }
 
-    let intern (kind: Kind, rawPath: string) : uint64<iriPathID> =
+    let intern (database: PrimaryRocksDatabase) (kind: Kind, rawPath: string) : uint64<iriPathID> =
 
-        let _ = fromText kind rawPath
+        splitSegments kind rawPath
+        |> Array.iter (Lexical.form.intern database >> ignore)
 
-        // The grammar alternative participates in identity.
+        // The grammatical alternative is part of the existing persisted identity.
         let identityText = $"{int kind}:{rawPath}"
 
-        let id = ComplexID.intern ColumnFamily.iriPaths identityText
+        Identity.intern database ColumnFamily.iriPaths identityText |> Unsafe.cast
 
-        id |> uint64 |> Unsafe.cast
-
-    let segments (value: Value) =
+    let segments (database: RocksDatabase) (value: Value) =
         value.SegmentIDs
         |> Array.map (fun lexicalFormID ->
-            rocksdb.secondary.tryText lexicalFormID
+            Lexical.form.tryText database lexicalFormID
             |> Option.defaultWith (fun () -> invalidOp "Missing lexical segment."))
 
-    let reconstruct (value: Value) =
-        let content = String.Join("/", segments value)
+    let reconstruct (database: RocksDatabase) (value: Value) =
+        let content = String.Join("/", segments database value)
 
         match value.Kind with
         | Kind.Abempty ->
@@ -505,11 +306,11 @@ module IriPath =
         | Kind.Empty -> String.Empty
         | _ -> invalidOp "Invalid IRI path kind."
 
-    let findExtant (kind: Kind, rawPath: string) : uint64<iriPathID> =
+    let findExtant (database: RocksDatabase) (kind: Kind, rawPath: string) : uint64<iriPathID> =
 
         let identityText = $"{int kind}:{rawPath}"
 
-        ComplexID.findExtant ColumnFamily.iriPaths identityText |> Unsafe.cast
+        Identity.findExtant database ColumnFamily.iriPaths identityText |> Unsafe.cast
 
 [<Measure>]
 type iriQueryID
@@ -517,7 +318,7 @@ type iriQueryID
 
 module IriQuery =
 
-    let intern (rawQuery: string) : uint64<iriQueryID> =
+    let intern (database: PrimaryRocksDatabase) (rawQuery: string) : uint64<iriQueryID> =
 
         if rawQuery.Length > 0 then
             for queryComponent in rawQuery.Split([| '&' |], StringSplitOptions.None) do
@@ -525,20 +326,20 @@ module IriQuery =
                 let equalsIndex = queryComponent.IndexOf('=')
 
                 if equalsIndex < 0 then
-                    queryComponent |> Uri.UnescapeDataString |> Lexical.form.intern |> ignore
+                    queryComponent |> Uri.UnescapeDataString |> Lexical.form.intern database |> ignore
 
                 else
                     queryComponent.Substring(0, equalsIndex)
                     |> Uri.UnescapeDataString
-                    |> Lexical.form.intern
+                    |> Lexical.form.intern database
                     |> ignore
 
                     let rawValues = queryComponent.Substring(equalsIndex + 1)
 
                     for rawValue in rawValues.Split([| ',' |], StringSplitOptions.None) do
-                        rawValue |> Uri.UnescapeDataString |> Lexical.form.intern |> ignore
+                        rawValue |> Uri.UnescapeDataString |> Lexical.form.intern database |> ignore
 
-        let id = ComplexID.intern ColumnFamily.iriQueries rawQuery
+        let id = Identity.intern database ColumnFamily.iriQueries rawQuery
 
         id |> uint64 |> Unsafe.cast
 
@@ -569,17 +370,18 @@ module IriQuery =
                         |> Array.map Uri.UnescapeDataString
                         |> Some })
 
-    let findExtant (text: string) : uint64<iriQueryID> =
-        ComplexID.findExtant ColumnFamily.iriQueries text |> Unsafe.cast
+    let findExtant (database: RocksDatabase) (text: string) : uint64<iriQueryID> =
+        Identity.findExtant database ColumnFamily.iriQueries text |> Unsafe.cast
 
-let lexicalText (id: uint64<lexicalFormID>) =
-    rocksdb.secondary.tryText id
+let lexicalText (database: RocksDatabase) (id: uint64<lexicalFormID>) =
+    Lexical.form.tryText database id
     |> Option.defaultWith (fun () -> invalidOp $"Unknown lexical identity: {UMX.untag id}")
 
-let optionalLexicalText (id: uint64<lexicalFormID> option) = id |> Option.map lexicalText
+let optionalLexicalText (database: RocksDatabase) (id: uint64<lexicalFormID> option) =
+    id |> Option.map (lexicalText database)
 
-let componentText (family: ColumnFamily) (id: uint64) =
-    rocksdb.secondary.tryComponentText (family, uint64 id)
+let componentText (database: RocksDatabase) (family: ColumnFamily) (id: uint64) =
+    Identity.tryText database family id
 
 [<Struct>]
 type HostID =
@@ -619,9 +421,8 @@ module Iri =
 
         result
 
-    let tryText (iriID: uint64<iriID>) =
-        rocksdb.secondary.database.TryCatchUpWithPrimary()
-        rocksdb.secondary.tryComponentText (ColumnFamily.iris, uint64 (UMX.untag iriID))
+    let tryText (database: RocksDatabase) (iriID: uint64<iriID>) =
+        Identity.tryText database ColumnFamily.iris (UMX.untag iriID)
 
 
     let optionalContext<'Context when 'Context :> ParserRuleContext>
